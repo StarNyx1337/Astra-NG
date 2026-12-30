@@ -436,7 +436,7 @@ fun SettingsScreen(
                     KsuArrowItem(
                         icon = Icons.Rounded.Info,
                         title = "关于与开源协议",
-                        summary = "AstraNG v1.1.0 · MIT + NoClaude",
+                        summary = "AstraNG v1.1.1 · MIT + NoClaude",
                         onClick = { showLicense = true },
                     )
                 }
@@ -448,7 +448,7 @@ fun SettingsScreen(
     if (showLicense) {
         AlertDialog(
             onDismissRequest = { showLicense = false },
-            title = { Text("AstraNG v1.1.0") },
+            title = { Text("AstraNG v1.1.1") },
             text = {
                 Column {
                     Text(
