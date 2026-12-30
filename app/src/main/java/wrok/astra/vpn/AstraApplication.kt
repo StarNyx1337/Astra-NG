@@ -17,28 +17,29 @@ class AstraApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        // 诊断进程只显示纯原生页面，不执行任何可能引发原始崩溃的初始化
+        if (isCrashProcess()) return
         installCrashHandler()
         createNotificationChannel()
         AstraRepository.init(this)
         AstraController.init(this)
     }
 
+    private fun isCrashProcess(): Boolean = runCatching {
+        val name = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            Application.getProcessName()
+        } else {
+            val bytes = java.io.FileInputStream("/proc/self/cmdline").use { it.readBytes() }
+            String(bytes, Charsets.UTF_8).substringBefore('\u0000')
+        }
+        name.endsWith(":crash")
+    }.getOrDefault(false)
+
     /**
      * 全局异常兜底：写入 logcat 并启动独立进程的诊断页，
      * 避免任何初始化异常导致点击图标后无声闪退。
      */
     private fun installCrashHandler() {
-        val isCrashProcess = runCatching {
-            val name = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                Application.getProcessName()
-            } else {
-                val bytes = java.io.FileInputStream("/proc/self/cmdline").use { it.readBytes() }
-                String(bytes, Charsets.UTF_8).substringBefore('\u0000')
-            }
-            name.endsWith(":crash")
-        }.getOrDefault(false)
-        if (isCrashProcess) return
-
         Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
             val sw = StringWriter()
             throwable.printStackTrace(PrintWriter(sw))

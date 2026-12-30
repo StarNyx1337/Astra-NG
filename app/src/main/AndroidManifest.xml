@@ -44,7 +44,7 @@
         <activity
             android:name=".CrashActivity"
             android:exported="false"
-            android:theme="@style/Theme.AstraNG"
+            android:theme="@android:style/Theme.Material.NoActionBar"
             android:process=":crash" />
 
         <service
