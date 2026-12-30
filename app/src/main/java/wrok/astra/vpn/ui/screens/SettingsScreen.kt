@@ -139,7 +139,7 @@ fun SettingsScreen(
                 SettingRow(
                     icon = Icons.Rounded.Info,
                     title = "关于与开源协议",
-                    subtitle = "AstraNG v1.0.2 · MIT + NoClaude",
+                    subtitle = "AstraNG v1.0.3 · MIT + NoClaude",
                     onClick = { showLicense = true },
                 )
             }
@@ -150,7 +150,7 @@ fun SettingsScreen(
     if (showLicense) {
         AlertDialog(
             onDismissRequest = { showLicense = false },
-            title = { Text("AstraNG v1.0.2") },
+            title = { Text("AstraNG v1.0.3") },
             text = {
                 Column {
                     Text(

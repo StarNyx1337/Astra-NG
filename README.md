@@ -56,6 +56,7 @@ KernelSU 风格：深色底色 `#0B0F19`、圆角信息卡片、顶部状态胶�
 - `MainActivity` 直接作为 LAUNCHER 入口，移除了额外的中转 Activity 与 `values-v21` 主题分叉。
 - `AstraApplication` 注册全局未捕获异常处理器：任何初始化异常都会写入 logcat，并在独立进程 `:crash` 中显示堆栈诊断页，不会静默闪退。
 - `AstraTileService` 移除了监听回调中的自触发循环调用。
+- Compose 顶栏使用独立的纯 PNG 资源 `drawable-nodpi/ic_astrang_mark.png`，不再加载 `mipmap-anydpi-v26/ic_launcher.xml`：修复 Android 8.x（API 26/27）上 `painterResource` 解析自适应图标 XML 抛出 `IllegalArgumentException: Only VectorDrawables and rasterized asset types are supported` 导致的启动崩溃。通知小图标同时改为多密度 PNG，规避部分厂商 ROM 对 vector small icon 的兼容问题。
 
 ## 集成 V2Ray 原生核心
 

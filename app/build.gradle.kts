@@ -13,8 +13,8 @@ android {
         // 按最终要求使用 minSdk 21（Android 5.0），与 V2Ray 原生核心及 Compose 的最低运行要求一致
         minSdk = 21
         targetSdk = 35
-        versionCode = 2
-        versionName = "1.0.2"
+        versionCode = 3
+        versionName = "1.0.3"
         resourceConfigurations += listOf("en", "zh-rCN")
     }
 

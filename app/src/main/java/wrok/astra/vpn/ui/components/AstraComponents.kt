@@ -66,7 +66,9 @@ fun AstraTopBar(
             contentAlignment = Alignment.Center,
         ) {
             Image(
-                painter = painterResource(R.mipmap.ic_launcher),
+                // API 26+ 的 mipmap-anydpi-v26/ic_launcher.xml 是自适应图标 XML，
+                // Compose painterResource 在 API 26-27 上无法解析，必须用纯 PNG drawable。
+                painter = painterResource(R.drawable.ic_astrang_mark),
                 contentDescription = null,
                 modifier = Modifier.size(40.dp),
             )
