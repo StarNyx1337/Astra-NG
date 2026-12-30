@@ -130,7 +130,8 @@ fun AstraCard(
         color = MaterialTheme.colorScheme.surface,
         tonalElevation = 0.dp,
     ) {
-        Box(Modifier.padding(18.dp)) { content() }
+        // 卡片内多个子项必须按竖向排列；用 Box 会导致设置页/订阅页的行全部重叠。
+        Column(Modifier.fillMaxWidth().padding(18.dp)) { content() }
     }
 }
 
