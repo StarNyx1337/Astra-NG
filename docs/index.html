@@ -1,0 +1,616 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>AstraNG｜星轨代理，现在，开箱即用</title>
+  <meta name="description" content="AstraNG 是一款基于 V2rayNG 架构、采用 KernelSU 风格界面重新设计的 Android 代理客户端。支持 VMess / VLESS / Trojan / Shadowsocks / 订阅管理，MIT + NoClaude 开源。" />
+  <meta name="theme-color" content="#ffffff" />
+  <link rel="icon" href="./astrang-icon.png" type="image/png" />
+  <style>
+    :root {
+      --bg: #ffffff;
+      --bg-soft: #f7f9fd;
+      --text: #1a1615;
+      --muted: #5a6b85;
+      --blue: #145af3;
+      --blue-deep: #1a3870;
+      --cyan: #45d9e7;
+      --surface: rgba(255, 255, 255, 0.78);
+      --surface-solid: #ffffff;
+      --surface-2: #f2f6ff;
+      --border: rgba(20, 90, 243, 0.14);
+      --border-strong: rgba(20, 90, 243, 0.28);
+      --shadow: 0 20px 60px rgba(24, 62, 140, 0.10), 0 2px 8px rgba(24, 62, 140, 0.04);
+      --grid-line: rgba(20, 90, 243, 0.065);
+      --grid-dot: rgba(20, 90, 243, 0.22);
+      --code-bg: #0f172a;
+      --radius: 24px;
+      --nav-h: 72px;
+    }
+
+    [data-theme="dark"] {
+      --bg: #090d16;
+      --bg-soft: #0e1422;
+      --text: #eef3ff;
+      --muted: #98a8c4;
+      --blue: #6d9bff;
+      --blue-deep: #2e609f;
+      --cyan: #45e7a4;
+      --surface: rgba(22, 31, 50, 0.76);
+      --surface-solid: #131b2b;
+      --surface-2: #162137;
+      --border: rgba(126, 165, 255, 0.16);
+      --border-strong: rgba(126, 165, 255, 0.34);
+      --shadow: 0 24px 70px rgba(0, 0, 0, 0.45);
+      --grid-line: rgba(126, 165, 255, 0.08);
+      --grid-dot: rgba(126, 165, 255, 0.25);
+      --code-bg: #070c16;
+    }
+
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: "Inter", -apple-system, BlinkMacSystemFont, "SF Pro Display", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      -webkit-font-smoothing: antialiased;
+      overflow-x: hidden;
+      transition: background .3s ease, color .3s ease;
+    }
+    a { color: inherit; text-decoration: none; }
+    button { font: inherit; cursor: pointer; }
+    .container { width: min(1160px, calc(100% - 48px)); margin: 0 auto; }
+
+    /* 顶部导航 */
+    .nav {
+      position: sticky; top: 0; z-index: 50;
+      height: var(--nav-h);
+      display: flex; align-items: center;
+      background: color-mix(in srgb, var(--bg) 82%, transparent);
+      backdrop-filter: blur(18px);
+      border-bottom: 1px solid var(--border);
+    }
+    .nav-inner { display: flex; align-items: center; gap: 28px; }
+    .brand { display: flex; align-items: center; gap: 11px; font-weight: 700; font-size: 18px; letter-spacing: -0.02em; }
+    .brand img { width: 34px; height: 34px; border-radius: 50%; }
+    .nav-links { display: flex; gap: 26px; margin-left: 12px; font-size: 14px; color: var(--muted); }
+    .nav-links a:hover { color: var(--blue); }
+    .nav-actions { margin-left: auto; display: flex; align-items: center; gap: 10px; }
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+      height: 42px; padding: 0 18px; border-radius: 12px;
+      font-size: 14px; font-weight: 600; border: 1px solid transparent;
+      transition: transform .18s ease, background .18s ease, border-color .18s ease, box-shadow .18s ease;
+      white-space: nowrap;
+    }
+    .btn:hover { transform: translateY(-1px); }
+    .btn-primary { background: var(--blue); color: #fff; box-shadow: 0 8px 24px rgba(20, 90, 243, .25); }
+    .btn-primary:hover { box-shadow: 0 12px 30px rgba(20, 90, 243, .34); }
+    .btn-secondary { background: var(--surface); color: var(--text); border-color: var(--border-strong); backdrop-filter: blur(10px); }
+    .btn-secondary:hover { background: var(--surface-2); }
+    .btn-ghost { background: transparent; color: var(--text); border-color: var(--border); }
+    .btn-ghost:hover { border-color: var(--border-strong); background: var(--surface); }
+    .icon-btn {
+      width: 38px; height: 38px; display: grid; place-items: center;
+      border-radius: 11px; border: 1px solid var(--border);
+      background: var(--surface); color: var(--muted);
+    }
+    .icon-btn:hover { color: var(--blue); border-color: var(--border-strong); }
+
+    /* 背景网格与流光 */
+    .backdrop {
+      position: absolute; inset: 0; pointer-events: none; overflow: hidden; z-index: 0;
+    }
+    .grid {
+      position: absolute; inset: 0;
+      background-image:
+        linear-gradient(to right, var(--grid-line) 1px, transparent 1px),
+        linear-gradient(to bottom, var(--grid-line) 1px, transparent 1px),
+        radial-gradient(circle, var(--grid-dot) 1.4px, transparent 1.6px);
+      background-size: 88px 88px, 88px 88px, 88px 88px;
+      background-position: -1px -1px, -1px -1px, -1px -1px;
+      mask-image: linear-gradient(to bottom, rgba(0,0,0,.85) 0%, rgba(0,0,0,.35) 65%, transparent 100%);
+    }
+    .glow {
+      position: absolute; border-radius: 50%; filter: blur(70px); opacity: .55;
+      animation: drift 14s ease-in-out infinite alternate;
+    }
+    .glow-a { width: 680px; height: 560px; top: -190px; left: 50%; transform: translateX(-50%);
+      background: radial-gradient(circle, rgba(69, 158, 255, .45), rgba(69, 158, 255, .12) 48%, transparent 72%); }
+    .glow-b { width: 460px; height: 420px; top: 260px; right: -100px;
+      background: radial-gradient(circle, rgba(69, 217, 231, .32), transparent 70%); animation-delay: -5s; }
+    .glow-c { width: 420px; height: 420px; top: 380px; left: -140px;
+      background: radial-gradient(circle, rgba(122, 162, 255, .30), transparent 70%); animation-delay: -9s; }
+    @keyframes drift {
+      from { transform: translate3d(0, 0, 0) scale(1); }
+      to { transform: translate3d(24px, 26px, 0) scale(1.08); }
+    }
+    .glow-a { animation-name: drift-center; }
+    @keyframes drift-center {
+      from { transform: translate3d(-50%, 0, 0) scale(1); }
+      to { transform: translate3d(-46%, 22px, 0) scale(1.08); }
+    }
+
+    /* Hero */
+    .hero { position: relative; padding: 96px 0 64px; text-align: center; }
+    .hero > .container { position: relative; z-index: 2; }
+    .badge {
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 7px 15px; border-radius: 999px;
+      background: var(--surface); border: 1px solid var(--border-strong);
+      color: var(--blue); font-size: 13px; font-weight: 600;
+      backdrop-filter: blur(12px); margin-bottom: 26px;
+    }
+    h1 {
+      margin: 0 auto; font-size: clamp(42px, 6.6vw, 76px); line-height: 1.12;
+      letter-spacing: -0.045em; font-weight: 750; color: var(--text);
+    }
+    h1 .latin {
+      background: linear-gradient(120deg, var(--text) 0%, var(--blue) 62%, var(--cyan) 100%);
+      -webkit-background-clip: text; background-clip: text; color: transparent;
+    }
+    .hero-desc { max-width: 720px; margin: 26px auto 0; color: var(--muted); font-size: 17px; line-height: 1.85; }
+    .hero-desc p { margin: 4px 0; }
+    .hero-cta { display: flex; justify-content: center; flex-wrap: wrap; gap: 14px; margin-top: 34px; }
+    .hero-cta .btn { height: 48px; padding: 0 24px; font-size: 15px; }
+    .enter { animation: enterUp .75s cubic-bezier(.2,.7,.2,1) both; }
+    .enter.d1 { animation-delay: .1s; }
+    .enter.d2 { animation-delay: .22s; }
+    .enter.d3 { animation-delay: .34s; }
+    .enter.d4 { animation-delay: .46s; }
+    @keyframes enterUp {
+      from { opacity: 0; transform: translateY(22px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Hero 产品预览 */
+    .showcase { position: relative; margin: 72px auto 0; max-width: 980px; }
+    .showcase-stage {
+      position: relative; display: flex; justify-content: center; align-items: flex-start;
+      min-height: 620px; padding-top: 12px;
+    }
+    .phone {
+      width: 344px; border-radius: 44px; padding: 11px;
+      background: linear-gradient(150deg, #3c4a72, #101626 45%, #28375e);
+      box-shadow: 0 40px 100px rgba(16, 42, 100, .28), 0 0 0 1px rgba(255,255,255,.14) inset;
+      position: relative; z-index: 3;
+      animation: float 7s ease-in-out infinite;
+    }
+    @keyframes float { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-10px); } }
+    .screen {
+      background: #0b0f19; color: #e6ecff; border-radius: 34px; overflow: hidden;
+      text-align: left; font-size: 12px; min-height: 600px;
+    }
+    .statusbar {
+      display: flex; justify-content: space-between; padding: 12px 22px 6px;
+      font-size: 11px; color: #94a3c4; font-weight: 600;
+    }
+    .appbar { display: flex; align-items: center; gap: 10px; padding: 8px 18px 14px; }
+    .appbar img { width: 32px; height: 32px; border-radius: 10px; }
+    .appbar-title { font-weight: 700; font-size: 15px; line-height: 1.15; }
+    .appbar-sub { font-size: 10px; color: #94a3c4; margin-top: 2px; }
+    .pill {
+      margin-left: auto; display: inline-flex; align-items: center; gap: 6px;
+      padding: 5px 10px; border-radius: 999px;
+      background: rgba(74, 222, 128, .14); color: #4ade80;
+      font-size: 10px; font-weight: 700;
+    }
+    .pill i { width: 6px; height: 6px; border-radius: 50%; background: #4ade80; box-shadow: 0 0 10px #4ade80; }
+    .phone-body { padding: 0 14px 12px; }
+    .hero-card {
+      border-radius: 22px; padding: 18px 14px; text-align: center;
+      background: linear-gradient(155deg, rgba(61, 107, 242, .36), #131a2a 82%);
+      border: 1px solid rgba(122, 162, 255, .22);
+    }
+    .power {
+      width: 74px; height: 74px; border-radius: 50%; margin: 0 auto 10px;
+      display: grid; place-items: center;
+      background: rgba(74, 222, 128, .16); border: 1px solid rgba(74, 222, 128, .35);
+      color: #4ade80; box-shadow: 0 0 34px rgba(74, 222, 128, .18);
+      animation: pulse 3s ease-in-out infinite;
+    }
+    @keyframes pulse { 0%,100% { box-shadow: 0 0 28px rgba(74,222,128,.16); } 50% { box-shadow: 0 0 46px rgba(74,222,128,.38); } }
+    .hero-card h3 { margin: 0; font-size: 15px; font-weight: 700; }
+    .hero-card p { margin: 4px 0 14px; font-size: 11px; color: #a8b7d8; }
+    .metrics { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
+    .metrics div { font-size: 10px; color: #94a3c4; }
+    .metrics strong { display: block; font-size: 13px; color: #e6ecff; margin-top: 3px; }
+    .section-cap { margin: 16px 4px 8px; font-size: 11px; font-weight: 700; color: #7aa2ff; letter-spacing: .02em; }
+    .module-card {
+      background: #131a2a; border: 1px solid #232f49; border-radius: 16px; padding: 4px 12px;
+    }
+    .module-row { display: flex; align-items: center; gap: 9px; padding: 8px 0; border-bottom: 1px solid rgba(255,255,255,.04); }
+    .module-row:last-child { border-bottom: none; }
+    .module-ico { width: 27px; height: 27px; border-radius: 8px; display: grid; place-items: center; font-size: 13px; background: rgba(122,162,255,.16); color: #7aa2ff; }
+    .module-txt { flex: 1; }
+    .module-txt b { display: block; font-size: 11px; font-weight: 600; }
+    .module-txt span { display: block; font-size: 9px; color: #8292b5; margin-top: 1px; }
+    .switch { width: 28px; height: 16px; border-radius: 999px; background: #3d6bf2; position: relative; }
+    .switch::after { content: ""; position: absolute; width: 12px; height: 12px; border-radius: 50%; background: #fff; right: 2px; top: 2px; }
+    .switch.off { background: #2c3852; }
+    .switch.off::after { right: auto; left: 2px; }
+    .tabbar {
+      display: grid; grid-template-columns: repeat(4,1fr); margin-top: 12px;
+      padding: 9px 4px 14px; border-top: 1px solid #202b42;
+      background: #101625; font-size: 9px; color: #8292b5; text-align: center;
+    }
+    .tabbar .active { color: #7aa2ff; font-weight: 700; }
+    .tabbar span { display: block; font-size: 14px; margin-bottom: 2px; }
+
+    /* 侧边浮动卡片 */
+    .float-card {
+      position: absolute; z-index: 4; width: 248px; border-radius: 18px;
+      background: var(--surface); border: 1px solid var(--border-strong);
+      box-shadow: var(--shadow); backdrop-filter: blur(16px);
+      padding: 14px; text-align: left;
+    }
+    .float-left { left: 0; top: 96px; animation: float 8s ease-in-out infinite reverse; }
+    .float-right { right: 0; top: 210px; animation: float 9s ease-in-out infinite; }
+    .float-label { font-size: 11px; color: var(--blue); font-weight: 700; margin-bottom: 10px; letter-spacing: .02em; }
+    .node-item { display: flex; align-items: center; gap: 9px; padding: 7px 0; border-bottom: 1px solid var(--border); }
+    .node-item:last-child { border-bottom: none; }
+    .proto { font-size: 9px; font-weight: 800; color: var(--blue); background: color-mix(in srgb, var(--blue) 12%, transparent); padding: 4px 6px; border-radius: 6px; }
+    .node-meta { flex: 1; min-width: 0; }
+    .node-meta b { display: block; font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .node-meta small { display: block; color: var(--muted); font-size: 10px; }
+    .mini-code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 10px; line-height: 1.7; color: var(--muted); }
+    .mini-code em { color: var(--blue); font-style: normal; }
+    .mini-code b { color: var(--text); }
+
+    /* 通用区块 */
+    section.band { position: relative; padding: 92px 0; }
+    .sec-head { text-align: center; max-width: 760px; margin: 0 auto 54px; }
+    h2 { margin: 0; font-size: clamp(30px, 4.2vw, 48px); line-height: 1.2; letter-spacing: -0.035em; font-weight: 750; }
+    .sec-sub { margin: 16px auto 0; color: var(--muted); font-size: 16px; line-height: 1.8; }
+    .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px; }
+    .card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius); box-shadow: var(--shadow);
+      backdrop-filter: blur(14px); overflow: hidden;
+      display: flex; flex-direction: column;
+      transition: transform .25s ease, border-color .25s ease;
+    }
+    .card:hover { transform: translateY(-3px); border-color: var(--border-strong); }
+    .card-copy { padding: 30px 30px 18px; }
+    .card-copy h3 { margin: 0; font-size: 22px; letter-spacing: -0.02em; }
+    .card-copy p { margin: 12px 0 0; color: var(--muted); font-size: 14px; line-height: 1.8; }
+    .card-media {
+      margin: 0 22px 22px; border-radius: 16px; border: 1px solid var(--border);
+      background: var(--bg-soft); padding: 16px; min-height: 170px;
+    }
+
+    /* 能力卡内的小界面 */
+    .chip-row { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+    .chip { font-size: 11px; font-weight: 700; padding: 5px 10px; border-radius: 8px; color: var(--blue); background: color-mix(in srgb, var(--blue) 10%, transparent); border: 1px solid var(--border); }
+    .bar-row { display: flex; align-items: center; gap: 10px; padding: 9px 10px; border-radius: 10px; background: var(--surface-solid); border: 1px solid var(--border); margin-top: 8px; font-size: 12px; }
+    .bar-row .dot { width: 8px; height: 8px; border-radius: 50%; background: #4ade80; }
+    .bar-row .dot.b { background: var(--blue); }
+    .bar-row small { margin-left: auto; color: var(--muted); font-size: 10px; }
+    .track { height: 6px; border-radius: 999px; background: var(--border); margin-top: 10px; overflow: hidden; }
+    .track i { display: block; width: 62%; height: 100%; border-radius: 999px; background: linear-gradient(90deg, var(--blue), var(--cyan)); }
+
+    /* 开发者体验 */
+    .code-card { display: flex; flex-direction: column; }
+    .code-box {
+      margin: auto 22px 22px; border-radius: 14px; background: var(--code-bg);
+      color: #dbe7ff; padding: 16px 18px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 12.5px; line-height: 1.9; position: relative; border: 1px solid rgba(255,255,255,.08);
+    }
+    .code-box .prompt { color: #45d9e7; user-select: none; margin-right: 8px; }
+    .code-box .comment { color: #7288ad; }
+    .code-box .kw { color: #7aa2ff; }
+    .copy-btn {
+      position: absolute; top: 10px; right: 10px;
+      border: 1px solid rgba(255,255,255,.14); background: rgba(255,255,255,.07);
+      color: #cbd8f5; border-radius: 8px; font-size: 10px; padding: 4px 9px;
+    }
+    .copy-btn:hover { background: rgba(255,255,255,.15); color: #fff; }
+
+    /* 收尾生态区 */
+    .join {
+      position: relative; overflow: hidden; text-align: center; padding: 110px 0 120px;
+      background: radial-gradient(ellipse 70% 80% at 50% 100%, color-mix(in srgb, var(--blue) 22%, transparent), transparent 72%);
+    }
+    .join .halo {
+      position: absolute; width: 620px; height: 420px; left: 50%; bottom: -210px; transform: translateX(-50%);
+      border-radius: 50%; background: radial-gradient(circle, #4a8ac4 0%, #2d5f9e 30%, transparent 70%);
+      opacity: .34; filter: blur(24px); pointer-events: none;
+    }
+    .join > .container { position: relative; z-index: 2; }
+    .join p { max-width: 650px; margin: 20px auto 0; color: var(--muted); font-size: 16px; line-height: 1.9; }
+    .join .hero-cta { margin-top: 32px; }
+    .license-note {
+      display: inline-flex; gap: 10px; align-items: center; margin-top: 34px;
+      padding: 9px 16px; border-radius: 999px; border: 1px solid var(--border);
+      background: var(--surface); font-size: 12px; color: var(--muted);
+    }
+    footer { border-top: 1px solid var(--border); padding: 28px 0; color: var(--muted); font-size: 12.5px; }
+    .foot-inner { display: flex; flex-wrap: wrap; gap: 16px; align-items: center; justify-content: space-between; }
+    .foot-links { display: flex; gap: 20px; }
+    .foot-links a:hover { color: var(--blue); }
+
+    .reveal { opacity: 0; transform: translateY(26px); transition: opacity .7s ease, transform .7s cubic-bezier(.2,.7,.2,1); }
+    .reveal.in { opacity: 1; transform: none; }
+
+    @media (max-width: 960px) {
+      .float-card { display: none; }
+      .grid-2 { grid-template-columns: 1fr; }
+      .nav-links { display: none; }
+    }
+    @media (max-width: 600px) {
+      .container { width: calc(100% - 32px); }
+      .hero { padding: 64px 0 40px; }
+      .hero-cta .btn { width: 100%; }
+      .nav-actions .btn-ghost { display: none; }
+      .phone { width: min(344px, 100%); }
+      .card-copy { padding: 24px 22px 12px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation: none !important; transition: none !important; }
+      .reveal { opacity: 1; transform: none; }
+    }
+  </style>
+</head>
+<body>
+  <nav class="nav">
+    <div class="container nav-inner">
+      <a class="brand" href="#top"><img src="./astrang-icon.png" alt="AstraNG" />AstraNG</a>
+      <div class="nav-links">
+        <a href="#capabilities">核心能力</a>
+        <a href="#modules">模块开关</a>
+        <a href="#developers">开发者体验</a>
+        <a href="#ecosystem">开源生态</a>
+      </div>
+      <div class="nav-actions">
+        <button class="icon-btn" id="themeToggle" aria-label="切换主题" title="切换深/浅色">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"/></svg>
+        </button>
+        <a class="btn btn-ghost" href="https://github.com/StarNyx1337/Astra-NG" target="_blank" rel="noopener">GitHub</a>
+        <a class="btn btn-primary" href="https://github.com/StarNyx1337/Astra-NG/releases/tag/v1.0.0" target="_blank" rel="noopener">下载 APK</a>
+      </div>
+    </div>
+  </nav>
+
+  <header class="hero" id="top">
+    <div class="backdrop"><div class="grid"></div><div class="glow glow-a"></div><div class="glow glow-b"></div><div class="glow glow-c"></div></div>
+    <div class="container">
+      <div class="badge enter">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none"><path d="M12 1 14.2 9.8 23 12l-8.8 2.2L12 23l-2.2-8.8L1 12l8.8-2.2L12 1Z" fill="url(#spark)"/><defs><linearGradient id="spark" x1="1" y1="1" x2="23" y2="23"><stop stop-color="#145AF3"/><stop offset="1" stop-color="#45D9E7"/></linearGradient></defs></svg>
+        Android · v1.0.0 预览版
+      </div>
+      <h1 class="enter d1"><span class="latin">AstraNG</span><br/>现在，开箱即用</h1>
+      <div class="hero-desc enter d2">
+        <p>无论管理节点、订阅，还是组合自己的代理规则，都可以从这里开始。</p>
+        <p>AstraNG 以 V2rayNG 的配置体系为基础，采用 KernelSU 风格的深色卡片界面重新设计；面向 Android 开源发布，协议为 MIT + NoClaude。</p>
+      </div>
+      <div class="hero-cta enter d3">
+        <a class="btn btn-primary" href="https://github.com/StarNyx1337/Astra-NG/releases/tag/v1.0.0" target="_blank" rel="noopener">
+          下载 APK（minSdk 21）
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 3v12m0 0-4-4m4 4 4-4M4 19h16"/></svg>
+        </a>
+        <a class="btn btn-secondary" href="#capabilities">认识 AstraNG</a>
+      </div>
+
+      <div class="showcase enter d4">
+        <div class="showcase-stage">
+          <aside class="float-card float-left">
+            <div class="float-label">节点列表 · V2rayNG 兼容</div>
+            <div class="node-item"><span class="proto">VLESS</span><div class="node-meta"><b>Tokyo Edge 01</b><small>jp-edge.astra.io:443</small></div></div>
+            <div class="node-item"><span class="proto">VMess</span><div class="node-meta"><b>Singapore Fast</b><small>sg-01.astra.io:8443</small></div></div>
+            <div class="node-item"><span class="proto">Trojan</span><div class="node-meta"><b>Frankfurt Core</b><small>de.astra.io:443</small></div></div>
+            <div class="node-item"><span class="proto">SS</span><div class="node-meta"><b>HK Relay</b><small>hk.astra.io:8388</small></div></div>
+          </aside>
+
+          <div class="phone" aria-label="AstraNG 应用界面预览">
+            <div class="screen">
+              <div class="statusbar"><span>18:52</span><span>5G · 100%</span></div>
+              <div class="appbar">
+                <img src="./astrang-icon.png" alt="" />
+                <div><div class="appbar-title">AstraNG</div><div class="appbar-sub">星轨代理内核</div></div>
+                <span class="pill"><i></i>已连接</span>
+              </div>
+              <div class="phone-body">
+                <div class="hero-card">
+                  <div class="power">
+                    <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 3v9"/><path d="M18.4 6.6a9 9 0 1 1-12.8 0"/></svg>
+                  </div>
+                  <h3>隧道已建立</h3>
+                  <p>Tokyo Edge 01 · VLESS Reality</p>
+                  <div class="metrics">
+                    <div>↑ 上传<strong>1.2 MB</strong></div>
+                    <div>↓ 下载<strong>18.6 MB</strong></div>
+                    <div>⏱ 时长<strong>00:42:17</strong></div>
+                  </div>
+                </div>
+                <div class="section-cap">核心状态</div>
+                <div class="module-card" style="padding:10px 12px; font-size:10px; color:#94a3c4; line-height:1.9;">
+                  引擎 V2Ray Core (JNI)<br/>模式 TUN 透明代理<br/>核心库 libv2ray.so 已就绪
+                </div>
+                <div class="section-cap">功能开关</div>
+                <div class="module-card">
+                  <div class="module-row"><div class="module-ico">◆</div><div class="module-txt"><b>透明代理</b><span>接管全局 TCP / UDP</span></div><div class="switch"></div></div>
+                  <div class="module-row"><div class="module-ico" style="color:#ff6b81;background:rgba(255,107,129,.14)">✕</div><div class="module-txt"><b>广告拦截</b><span>geosite:category-ads-all</span></div><div class="switch"></div></div>
+                  <div class="module-row"><div class="module-ico" style="color:#5ce1e6;background:rgba(92,225,230,.14)">⚡</div><div class="module-txt"><b>流量探测 Sniffer</b><span>识别真实域名优化路由</span></div><div class="switch"></div></div>
+                  <div class="module-row"><div class="module-ico">☷</div><div class="module-txt"><b>分应用代理</b><span>白名单 / 绕过应用</span></div><div class="switch off"></div></div>
+                </div>
+              </div>
+              <div class="tabbar">
+                <div class="active"><span>⌂</span>概览</div>
+                <div><span>▤</span>节点</div>
+                <div><span>◈</span>订阅</div>
+                <div><span>⚙</span>设置</div>
+              </div>
+            </div>
+          </div>
+
+          <aside class="float-card float-right">
+            <div class="float-label">动态配色 · 深色卡片</div>
+            <div class="mini-code">
+              <em>minSdk</em> = <b>21</b><br/>
+              <em>targetSdk</em> = <b>35</b><br/>
+              <em>theme</em> = <b>KernelSU · M3</b><br/>
+              <em>license</em> = <b>MIT + NoClaude</b>
+            </div>
+            <div class="track"><i></i></div>
+            <div style="font-size:10px;color:var(--muted);margin-top:8px;">TUN 流量实时统计 · 2s 刷新</div>
+          </aside>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <section class="band" id="capabilities">
+    <div class="container">
+      <div class="sec-head reveal">
+        <h2>能力不断拓展，代理由你掌握</h2>
+        <p class="sec-sub">从节点协议、订阅同步到模块化路由，每一项都可以按你的方式自由组合。</p>
+      </div>
+      <div class="grid-2">
+        <article class="card reveal">
+          <div class="card-copy">
+            <h3>一切皆协议</h3>
+            <p>兼容 V2rayNG 常用的分享格式：VMess、VLESS、Trojan、Shadowsocks、SOCKS 与 HTTP。粘贴链接即可导入，支持订阅地址拉取与按组管理。</p>
+          </div>
+          <div class="card-media">
+            <div class="chip-row"><span class="chip">vmess://</span><span class="chip">vless://</span><span class="chip">trojan://</span><span class="chip">ss://</span><span class="chip">socks://</span></div>
+            <div class="bar-row"><span class="dot b"></span><b>VLESS + Reality</b><small>已选节点</small></div>
+            <div class="bar-row"><span class="dot"></span><b>订阅自动同步</b><small>3 组 · 42 节点</small></div>
+          </div>
+        </article>
+
+        <article class="card reveal">
+          <div class="card-copy">
+            <h3>KernelSU 风格界面</h3>
+            <p>深色底色、圆角信息卡、顶部状态胶囊、底部四项导航与开关式「模块」卡片；支持浅色模式、跟随系统与 Android 12+ 动态配色。</p>
+          </div>
+          <div class="card-media" id="modules">
+            <div class="bar-row"><span class="dot b"></span><b>透明代理</b><small>ON</small></div>
+            <div class="bar-row"><span class="dot"></span><b>广告拦截</b><small>ON</small></div>
+            <div class="bar-row"><span class="dot b"></span><b>IPv6 支持</b><small>OFF</small></div>
+            <div class="bar-row"><span class="dot"></span><b>开机自动连接</b><small>ON</small></div>
+          </div>
+        </article>
+
+        <article class="card reveal">
+          <div class="card-copy">
+            <h3>可组合的路由模块</h3>
+            <p>TUN 透明代理、广告域名拦截、流量探测 Sniffer、自定义 DNS 与分应用白名单/绕过，全部由你按场景开关，配置即时生成 V2Ray JSON。</p>
+          </div>
+          <div class="card-media">
+            <div class="mini-code" style="font-size:11.5px;line-height:2;">
+              <b>{</b><br/>
+              &nbsp;&nbsp;<em>"inbounds"</em>: [ tun-in, socks-in ],<br/>
+              &nbsp;&nbsp;<em>"outbound"</em>: vless · reality,<br/>
+              &nbsp;&nbsp;<em>"routing"</em>: geoip:private → direct,<br/>
+              &nbsp;&nbsp;<em>"dns"</em>: 1.1.1.1, 8.8.8.8<br/>
+              <b>}</b>
+            </div>
+          </div>
+        </article>
+
+        <article class="card reveal">
+          <div class="card-copy">
+            <h3>系统级集成</h3>
+            <p>前台服务通知、Android 7.0+ 快速设置磁贴、开机自启与配置备份/恢复。所有代理规则在本地生效，不依赖任何远端控制服务。</p>
+          </div>
+          <div class="card-media">
+            <div class="bar-row"><span class="dot b"></span><b>AstraVpnService</b><small>TUN · Foreground</small></div>
+            <div class="bar-row"><span class="dot"></span><b>AstraTileService</b><small>Quick Settings</small></div>
+            <div class="bar-row"><span class="dot b"></span><b>V2RayBridge</b><small>JNI Boundary</small></div>
+          </div>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section class="band" id="developers" style="padding-top: 0;">
+    <div class="container">
+      <div class="sec-head reveal">
+        <h2>开发者体验</h2>
+        <p class="sec-sub">清晰的 JNI 边界与独立编写的 Kotlin / Java 源码，从克隆到 APK 只需几条命令。</p>
+      </div>
+      <div class="grid-2">
+        <article class="card code-card reveal">
+          <div class="card-copy">
+            <h3>一条命令构建</h3>
+            <p>使用 JDK 17+ 与 Android SDK 35，克隆仓库后直接编译安装，支持 minSdk 21 / targetSdk 35。</p>
+          </div>
+          <div class="code-box">
+            <button class="copy-btn" data-copy="git clone https://github.com/StarNyx1337/Astra-NG.git&#10;cd Astra-NG&#10;./gradlew :app:assembleDebug">复制</button>
+            <div><span class="prompt">$</span>git clone https://github.com/StarNyx1337/Astra-NG.git</div>
+            <div><span class="prompt">$</span>cd Astra-NG</div>
+            <div><span class="prompt">$</span>./gradlew :app:assembleDebug</div>
+          </div>
+        </article>
+
+        <article class="card code-card reveal">
+          <div class="card-copy">
+            <h3>集成原生核心</h3>
+            <p>仓库定义 <code>V2RayBridge</code> JNI 契约但不内置 libv2ray.so；将 v2ray-core 编译产物放入项目即可接入，详见 docs/V2RAY_CORE.md。</p>
+          </div>
+          <div class="code-box">
+            <button class="copy-btn" data-copy="app/libs/libv2ray.aar&#10;# 或 app/src/main/jniLibs/arm64-v8a/libv2ray.so">复制</button>
+            <div><span class="comment"># 方式 A：放入 AAR 并取消 build.gradle.kts 中注释</span></div>
+            <div>app/libs/<span class="kw">libv2ray.aar</span></div>
+            <div><span class="comment"># 方式 B：放入按 JNI 契约编译的原生库</span></div>
+            <div>app/src/main/jniLibs/arm64-v8a/<span class="kw">libv2ray.so</span></div>
+          </div>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section class="join" id="ecosystem">
+    <div class="halo"></div>
+    <div class="container reveal">
+      <h2>加入 AstraNG 开源生态</h2>
+      <p>AstraNG 以 MIT + NoClaude 协议开放源码，欢迎提交节点解析、协议适配与界面改进。我们在开源、可复用、可组合的基础之上，共同探索更自由的移动网络体验。</p>
+      <div class="hero-cta">
+        <a class="btn btn-primary" href="https://github.com/StarNyx1337/Astra-NG" target="_blank" rel="noopener">访问 GitHub 仓库</a>
+        <a class="btn btn-secondary" href="https://github.com/StarNyx1337/Astra-NG/releases/tag/v1.0.0" target="_blank" rel="noopener">下载 v1.0.0 APK</a>
+      </div>
+      <div class="license-note">SPDX-License-Identifier: MIT AND LicenseRef-NoClaude · 受 V2rayNG 架构启发</div>
+    </div>
+  </section>
+
+  <footer>
+    <div class="container foot-inner">
+      <div>© 2026 AstraNG Contributors · 独立编写的 Android 代理客户端</div>
+      <div class="foot-links">
+        <a href="https://github.com/StarNyx1337/Astra-NG" target="_blank" rel="noopener">源码</a>
+        <a href="https://github.com/StarNyx1337/Astra-NG/blob/main/LICENSE" target="_blank" rel="noopener">开源协议</a>
+        <a href="https://github.com/StarNyx1337/Astra-NG/releases" target="_blank" rel="noopener">发布页</a>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    const root = document.documentElement;
+    const toggle = document.getElementById('themeToggle');
+    toggle.addEventListener('click', () => {
+      root.dataset.theme = root.dataset.theme === 'dark' ? 'light' : 'dark';
+    });
+
+    const io = new IntersectionObserver((entries) => {
+      entries.forEach(e => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } });
+    }, { threshold: 0.12 });
+    document.querySelectorAll('.reveal').forEach(el => io.observe(el));
+
+    document.querySelectorAll('.copy-btn').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        const text = btn.dataset.copy;
+        try {
+          await navigator.clipboard.writeText(text);
+          btn.textContent = '已复制';
+          setTimeout(() => { btn.textContent = '复制'; }, 1600);
+        } catch (_) {
+          btn.textContent = '复制失败';
+          setTimeout(() => { btn.textContent = '复制'; }, 1600);
+        }
+      });
+    });
+  </script>
+</body>
+</html>
