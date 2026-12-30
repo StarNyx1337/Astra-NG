@@ -16,6 +16,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AddLink
 import androidx.compose.material.icons.rounded.ContentPaste
 import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.QrCode2
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
@@ -52,6 +53,8 @@ fun SubscriptionsScreen(
     onRefresh: (Subscription) -> Unit,
     onDelete: (Subscription) -> Unit,
     onImportLinks: (String) -> Int,
+    onScanQr: () -> Unit,
+    qrStatus: String? = null,
 ) {
     var showAdd by remember { mutableStateOf(false) }
     var nameInput by remember { mutableStateOf("") }
@@ -120,11 +123,20 @@ fun SubscriptionsScreen(
         item {
             AstraCard {
                 SettingRow(
+                    icon = Icons.Rounded.QrCode2,
+                    title = "扫码添加订阅",
+                    subtitle = "扫描二维码识别订阅地址或节点分享链接",
+                    onClick = onScanQr,
+                )
+                SettingRow(
                     icon = Icons.Rounded.ContentPaste,
                     title = "从剪贴板 / 文本导入节点",
                     subtitle = "支持 vmess / vless / trojan / ss / socks 链接",
                     onClick = { showPaste = true },
                 )
+                if (qrStatus != null) {
+                    Text(qrStatus!!, color = AstraPrimary, fontSize = 12.sp)
+                }
                 if (statusText != null) {
                     Text(statusText!!, color = AstraPrimary, fontSize = 12.sp)
                 }

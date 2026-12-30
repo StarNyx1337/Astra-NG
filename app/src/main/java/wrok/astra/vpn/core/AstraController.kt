@@ -47,6 +47,7 @@ object AstraController {
         appContext = context.applicationContext
         val available = V2RayBridge.isCoreAvailable()
         _state.value = _state.value.copy(coreAvailable = available)
+        AstraLogger.i("Core", "init coreAvailable=$available")
     }
 
     fun onSettingsChanged(settings: ProxySettings) {
@@ -78,6 +79,7 @@ object AstraController {
             reportError("未检测到 V2Ray 原生核心 (libv2ray.so)，请按 docs/V2RAY_CORE.md 集成后再连接")
             return
         }
+        AstraLogger.i("Core", "connect profile=${profile.name} type=${profile.type}")
         currentProfile = profile
         _state.value = _state.value.copy(
             status = Status.CONNECTING,
@@ -95,6 +97,7 @@ object AstraController {
     }
 
     fun disconnect(context: Context) {
+        AstraLogger.i("Core", "disconnect requested")
         val intent = Intent(context, AstraVpnService::class.java).apply {
             action = AstraVpnService.ACTION_DISCONNECT
         }
@@ -120,6 +123,7 @@ object AstraController {
         scope.launch(Dispatchers.IO) {
             runCatching { V2RayBridge.startV2Ray(config, rawFd, null) }
                 .onSuccess {
+                    AstraLogger.i("Core", "core started profile=${profile.name}")
                     startedAt = System.currentTimeMillis()
                     _state.value = _state.value.copy(
                         status = Status.CONNECTED,
@@ -133,6 +137,7 @@ object AstraController {
     }
 
     fun onCoreStopped() {
+        AstraLogger.i("Core", "core stopped")
         statsJob?.cancel()
         statsJob = null
         runCatching { V2RayBridge.stopV2Ray() }
@@ -147,6 +152,7 @@ object AstraController {
     }
 
     fun reportError(message: String) {
+        AstraLogger.w("Core", message)
         _state.value = _state.value.copy(status = Status.ERROR, message = message)
     }
 

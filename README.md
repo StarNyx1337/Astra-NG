@@ -15,7 +15,7 @@ KernelSU 风格：深色底色 `#0B0F19`、圆角信息卡片、顶部状态胶�
 | --- | --- |
 | 概览 | 电源按钮连接/断开、上传/下载/时长统计、核心状态、透明代理/广告拦截/Sniffer/IPv6/分应用代理开关 |
 | 节点 | 导入 `vmess://`、`vless://`、`trojan://`、`ss://`、`socks://`、`http(s)://` 链接，搜索、选择、删除 |
-| 订阅 | 添加订阅地址、拉取并解析节点、按订阅分组管理、文本批量导入 |
+| 订阅 | 添加订阅地址、二维码扫码添加订阅、拉取并解析节点、按订阅分组管理、文本批量导入 |
 | 设置 | 深色/浅色/跟随系统、Android 12+ 动态配色、DNS、开机自启、配置备份与恢复、开源协议说明 |
 
 其他能力：前台服务通知、Android 7.0+ 快速设置磁贴、开机自启广播receiver、VpnService TUN 隧道与 per-app 白名单/绕过。
@@ -31,6 +31,25 @@ KernelSU 风格：深色底色 `#0B0F19`、圆角信息卡片、顶部状态胶�
 ## 关于 `minSdk`
 
 先以 `minSdk 8`（Android 2.2）完成过一次完整 APK 编译验证（通过 MultiDex 与 `tools:overrideLibrary` 适配），随后按最终要求将 `minSdk` 调整为 **21**（Android 5.0），与 V2Ray 原生核心及 Jetpack Compose 的最低运行要求一致。
+
+## 二维码扫码添加订阅
+
+订阅页提供「扫码添加订阅」入口，使用 `android.hardware.Camera` + ZXing Core 本地识别二维码，不上传任何数据：
+
+- 二维码内容为 `http(s)://` 订阅地址：自动创建订阅并拉取节点；
+- 二维码内容为 `vmess://`、`vless://`、`trojan://`、`ss://` 等分享链接：自动导入为节点；
+- 需要相机权限（Android 6.0+ 运行时申请），无相机设备不影响其他功能（`android:required="false"`）。
+
+## 实时日志生成器
+
+`AstraLogger` 在应用启动时创建日志文件并实时追加写入（每条事件立即 flush，另有 5 秒心跳）：
+
+- 目录：`/sdcard/Android/data/wrok.astra.vpn/files/logs/`（即 `Android/data/<applicationId>/files/logs/`）
+- 文件名：`yyyyMMdd_HHmmss.log`（启动时间戳，即 `%time%.log`）
+- 记录内容：启动信息、节点/订阅变更、连接与 VPN 服务状态、扫码结果、崩溃堆栈与周期心跳
+- 设置页「运行日志」可查看路径并写入一条测试日志
+
+> 你这次写的是 `work.astra.vpn`，而当前应用包名按此前要求是 `wrok.astra.vpn`，因此实际目录为 `Android/data/wrok.astra.vpn/files/logs/`。若需要统一为 `work.astra.vpn`，修改 `applicationId` 与源码包名即可。
 
 ## 启动稳定性
 

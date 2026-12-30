@@ -3,6 +3,7 @@ package wrok.astra.vpn.data
 import android.content.Context
 import android.content.SharedPreferences
 import wrok.astra.vpn.core.AstraController
+import wrok.astra.vpn.core.AstraLogger
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -46,6 +47,7 @@ class AstraRepository private constructor(context: Context) {
                 .put("subscriptionId", p.subscriptionId ?: ""))
         }
         prefs.edit().putString(KEY_PROFILES, array.toString()).apply()
+        AstraLogger.i("Repo", "saveProfiles count=${profiles.size}")
     }
 
     fun addProfile(profile: ProxyProfile) {
@@ -88,6 +90,7 @@ class AstraRepository private constructor(context: Context) {
                 .put("autoUpdate", s.autoUpdate))
         }
         prefs.edit().putString(KEY_SUBSCRIPTIONS, array.toString()).apply()
+        AstraLogger.i("Repo", "saveSubscriptions count=${subscriptions.size}")
     }
 
     @Synchronized
@@ -130,6 +133,7 @@ class AstraRepository private constructor(context: Context) {
             .put("allowedApps", JSONArray(settings.allowedApps.toList()))
             .put("bypassApps", JSONArray(settings.bypassApps.toList()))
         prefs.edit().putString(KEY_SETTINGS, o.toString()).apply()
+        AstraLogger.i("Repo", "saveSettings dns=${settings.dns} theme=${settings.themeMode}")
         AstraController.onSettingsChanged(settings)
     }
 

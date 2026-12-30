@@ -35,6 +35,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import wrok.astra.vpn.core.AstraController
+import wrok.astra.vpn.core.AstraLogger
 import wrok.astra.vpn.data.AstraRepository
 import wrok.astra.vpn.data.ProfileParser
 import wrok.astra.vpn.data.ProxySettings
@@ -72,6 +73,7 @@ private fun AstraApp() {
     val controllerState by AstraController.state.collectAsState()
 
     var tab by rememberSaveable { mutableIntStateOf(0) }
+    var qrStatus by remember { mutableStateOf<String?>(null) }
 
     fun refresh() { revision++ }
 
@@ -93,6 +95,7 @@ private fun AstraApp() {
                 repo.saveProfiles(fresh + existing)
                 refresh()
             }
+            AstraLogger.i("Import", "parsed=${parsed.size} fresh=${fresh.size}")
         }
         return parsed.size
     }
@@ -107,8 +110,12 @@ private fun AstraApp() {
                 conn.setRequestProperty("User-Agent", "AstraNG/1.0")
                 conn.inputStream.use { it.readBytes().toString(Charsets.UTF_8) }
             }.getOrNull()
-        } ?: return
+        } ?: run {
+            AstraLogger.w("Subscription", "fetch failed url=${sub.url.take(120)}")
+            return
+        }
         val imported = SubscriptionParser.parse(body).map { it.copy(subscriptionId = sub.id) }
+        AstraLogger.i("Subscription", "fetched ${imported.size} profiles from ${sub.name}")
         if (imported.isNotEmpty()) {
             val rest = repo.loadProfiles().filterNot { it.subscriptionId == sub.id }
             repo.saveProfiles(rest + imported)
@@ -135,6 +142,36 @@ private fun AstraApp() {
         } else {
             val prepare = VpnService.prepare(context)
             if (prepare != null) vpnPermission.launch(prepare) else AstraController.connect(context)
+        }
+    }
+
+    val qrScanner = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult(),
+    ) { result ->
+        if (result.resultCode != Activity.RESULT_OK) return@rememberLauncherForActivityResult
+        val text = result.data?.getStringExtra(QrScanActivity.EXTRA_RESULT)?.trim().orEmpty()
+        if (text.isBlank()) return@rememberLauncherForActivityResult
+        AstraLogger.i("Qr", "scanned length=${text.length}")
+        val imported = importLinks(text)
+        when {
+            imported > 0 -> {
+                qrStatus = "扫码导入 $imported 个节点"
+                tab = 1
+            }
+            text.startsWith("http://") || text.startsWith("https://") -> {
+                val sub = Subscription(name = "扫码订阅", url = text)
+                repo.saveSubscriptions(listOf(sub) + repo.loadSubscriptions())
+                refresh()
+                qrStatus = "已添加订阅，正在拉取节点"
+                AstraLogger.i("Qr", "subscription added url=${text.take(120)}")
+                scope.launch { fetchSubscription(sub) }
+                tab = 2
+            }
+            else -> {
+                qrStatus = "未识别到有效订阅或分享链接"
+                AstraLogger.w("Qr", "payload unrecognized")
+                tab = 2
+            }
         }
     }
 
@@ -205,12 +242,16 @@ private fun AstraApp() {
                             refresh()
                         },
                         onImportLinks = { importLinks(it) },
+                        onScanQr = { qrScanner.launch(Intent(context, QrScanActivity::class.java)) },
+                        qrStatus = qrStatus,
                     )
                     3 -> SettingsScreen(
                         settings = settings,
                         onSettingsChanged = { updateSettings(it) },
                         onExportBackup = { repo.exportBackup() },
                         onImportBackup = { repo.importBackup(it) },
+                        logPath = AstraLogger.logDirectory(context),
+                        onTestLog = { AstraLogger.test() },
                     )
                 }
             }

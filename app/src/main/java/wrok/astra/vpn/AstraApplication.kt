@@ -9,6 +9,7 @@ import android.os.Build
 import android.os.Process
 import android.util.Log
 import wrok.astra.vpn.core.AstraController
+import wrok.astra.vpn.core.AstraLogger
 import wrok.astra.vpn.data.AstraRepository
 import java.io.PrintWriter
 import java.io.StringWriter
@@ -20,9 +21,15 @@ class AstraApplication : Application() {
         // 诊断进程只显示纯原生页面，不执行任何可能引发原始崩溃的初始化
         if (isCrashProcess()) return
         installCrashHandler()
-        createNotificationChannel()
+        val logFile = AstraLogger.init(this)
         AstraRepository.init(this)
         AstraController.init(this)
+        createNotificationChannel()
+        AstraLogger.i("App", "started v${BuildConfig.VERSION_NAME} log=${logFile?.absolutePath}")
+        AstraLogger.startHeartbeat {
+            val s = AstraController.state.value
+            "status=${s.status} profile=${s.profileName ?: "-"} up=${s.uploadBytes} down=${s.downloadBytes}"
+        }
     }
 
     private fun isCrashProcess(): Boolean = runCatching {
@@ -50,6 +57,7 @@ class AstraApplication : Application() {
                 append(sw.toString())
             }
             Log.e("AstraNG", "Fatal crash: $report")
+            runCatching { AstraLogger.e("Crash", "Fatal crash on ${thread.name}", throwable) }
             runCatching {
                 startActivity(
                     Intent(this, CrashActivity::class.java)

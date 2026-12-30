@@ -11,6 +11,7 @@ import wrok.astra.vpn.AstraApplication
 import wrok.astra.vpn.MainActivity
 import wrok.astra.vpn.R
 import wrok.astra.vpn.core.AstraController
+import wrok.astra.vpn.core.AstraLogger
 import wrok.astra.vpn.data.AstraRepository
 
 class AstraVpnService : VpnService() {
@@ -25,6 +26,7 @@ class AstraVpnService : VpnService() {
     }
 
     private fun startProxy() {
+        AstraLogger.i("VpnService", "startProxy action")
         val repo = AstraRepository.get()
         val settings = repo.loadSettings()
         val profile = AstraController.selectedProfile()
@@ -57,6 +59,7 @@ class AstraVpnService : VpnService() {
         }
 
         val fd = runCatching { builder.establish() }.getOrNull()
+        AstraLogger.i("VpnService", "establish fd=${fd != null} dns=$firstDns ipv6=${settings.ipv6}")
         if (fd == null) {
             AstraController.reportError("建立 VPN 隧道失败，请检查系统授权")
             stopSelf()

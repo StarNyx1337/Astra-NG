@@ -12,6 +12,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Backup
+import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.Dns
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Palette
@@ -44,9 +45,12 @@ fun SettingsScreen(
     onSettingsChanged: (ProxySettings) -> Unit,
     onExportBackup: () -> String,
     onImportBackup: (String) -> Boolean,
+    logPath: String,
+    onTestLog: () -> Unit,
 ) {
     var showLicense by remember { mutableStateOf(false) }
     var showBackup by remember { mutableStateOf(false) }
+    var showLog by remember { mutableStateOf(false) }
     var backupText by remember { mutableStateOf("") }
     var backupStatus by remember { mutableStateOf<String?>(null) }
 
@@ -127,9 +131,15 @@ fun SettingsScreen(
                     },
                 )
                 SettingRow(
+                    icon = Icons.Rounded.Description,
+                    title = "运行日志",
+                    subtitle = logPath,
+                    onClick = { showLog = true },
+                )
+                SettingRow(
                     icon = Icons.Rounded.Info,
                     title = "关于与开源协议",
-                    subtitle = "AstraNG v1.0.0 · MIT + NoClaude",
+                    subtitle = "AstraNG v1.0.2 · MIT + NoClaude",
                     onClick = { showLicense = true },
                 )
             }
@@ -140,7 +150,7 @@ fun SettingsScreen(
     if (showLicense) {
         AlertDialog(
             onDismissRequest = { showLicense = false },
-            title = { Text("AstraNG v1.0.0") },
+            title = { Text("AstraNG v1.0.2") },
             text = {
                 Column {
                     Text(
@@ -158,6 +168,30 @@ fun SettingsScreen(
                 }
             },
             confirmButton = { TextButton(onClick = { showLicense = false }) { Text("知道了") } },
+        )
+    }
+
+    if (showLog) {
+        AlertDialog(
+            onDismissRequest = { showLog = false },
+            title = { Text("运行日志") },
+            text = {
+                Column {
+                    Text("实时写入：", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                    Spacer(Modifier.height(4.dp))
+                    Text(logPath, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Spacer(Modifier.height(10.dp))
+                    Text(
+                        "文件名按启动时间生成，格式为 yyyyMMdd_HHmmss.log；每 5 秒写入心跳，事件即时落盘。",
+                        fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { onTestLog(); showLog = false }) { Text("写入测试") }
+            },
+            dismissButton = { TextButton(onClick = { showLog = false }) { Text("关闭") } },
         )
     }
 
