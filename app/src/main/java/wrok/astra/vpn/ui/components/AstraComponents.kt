@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.QrCode2
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -45,6 +46,7 @@ import wrok.astra.vpn.ui.theme.AstraSurfaceHigh
 @Composable
 fun AstraTopBar(
     connected: Boolean,
+    onScanClick: () -> Unit,
     onSettingsClick: () -> Unit,
 ) {
     Row(
@@ -87,6 +89,9 @@ fun AstraTopBar(
             )
         }
         StatusPill(connected = connected)
+        IconButton(onClick = onScanClick) {
+            Icon(Icons.Rounded.QrCode2, contentDescription = "Scan QR")
+        }
         IconButton(onClick = onSettingsClick) {
             Icon(Icons.Rounded.Settings, contentDescription = "Settings")
         }

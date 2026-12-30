@@ -19,7 +19,9 @@ import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.QrCode2
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -69,6 +71,20 @@ fun SubscriptionsScreen(
             .padding(horizontal = 16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
+        item {
+            AstraCard {
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Button(onClick = onScanQr, modifier = Modifier.weight(1f)) {
+                        Icon(Icons.Rounded.QrCode2, contentDescription = null)
+                        Spacer(Modifier.width(6.dp))
+                        Text("扫码订阅")
+                    }
+                    OutlinedButton(onClick = { showAdd = true }, modifier = Modifier.weight(1f)) {
+                        Text("手动添加")
+                    }
+                }
+            }
+        }
         item {
             SectionLabel(
                 title = "订阅组 (${subscriptions.size})",

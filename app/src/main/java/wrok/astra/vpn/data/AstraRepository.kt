@@ -104,12 +104,26 @@ class AstraRepository private constructor(context: Context) {
         return ProxySettings(
             themeMode = o.optInt("themeMode", 0),
             dynamicColor = o.optBoolean("dynamicColor", false),
-            dns = o.optString("dns", "1.1.1.1,8.8.8.8"),
-            ipv6 = o.optBoolean("ipv6", false),
-            blockAds = o.optBoolean("blockAds", true),
             transparentProxy = o.optBoolean("transparentProxy", true),
+            tunMtu = o.optInt("tunMtu", 1500),
+            tunIpv4Address = o.optString("tunIpv4Address", "10.23.0.2"),
+            tunIpv4Prefix = o.optInt("tunIpv4Prefix", 32),
+            ipv6 = o.optBoolean("ipv6", false),
+            tunIpv6Address = o.optString("tunIpv6Address", "fdfe:dcba:9876::2"),
+            tunIpv6Prefix = o.optInt("tunIpv6Prefix", 126),
+            dns = o.optString("dns", "1.1.1.1,8.8.8.8"),
+            dnsStrategy = o.optInt("dnsStrategy", DnsStrategies.DEFAULT),
+            routingMode = o.optInt("routingMode", RoutingModes.GLOBAL),
+            customRouting = o.optString("customRouting", ""),
+            blockAds = o.optBoolean("blockAds", true),
             sniffer = o.optBoolean("sniffer", true),
+            sniffingTargets = o.optString("sniffingTargets", "http,tls"),
+            socksPort = o.optInt("socksPort", 10808),
+            httpPort = o.optInt("httpPort", 10809),
+            tcpMptcp = o.optBoolean("tcpMptcp", false),
+            logLevel = o.optString("logLevel", "warning"),
             perAppProxy = o.optBoolean("perAppProxy", false),
+            perAppMode = o.optInt("perAppMode", 0),
             autoConnect = o.optBoolean("autoConnect", false),
             selectedProfileId = o.optString("selectedProfileId").ifBlank { null },
             allowedApps = stringSet("allowedApps"),
@@ -122,18 +136,32 @@ class AstraRepository private constructor(context: Context) {
         val o = JSONObject()
             .put("themeMode", settings.themeMode)
             .put("dynamicColor", settings.dynamicColor)
-            .put("dns", settings.dns)
-            .put("ipv6", settings.ipv6)
-            .put("blockAds", settings.blockAds)
             .put("transparentProxy", settings.transparentProxy)
+            .put("tunMtu", settings.tunMtu)
+            .put("tunIpv4Address", settings.tunIpv4Address)
+            .put("tunIpv4Prefix", settings.tunIpv4Prefix)
+            .put("ipv6", settings.ipv6)
+            .put("tunIpv6Address", settings.tunIpv6Address)
+            .put("tunIpv6Prefix", settings.tunIpv6Prefix)
+            .put("dns", settings.dns)
+            .put("dnsStrategy", settings.dnsStrategy)
+            .put("routingMode", settings.routingMode)
+            .put("customRouting", settings.customRouting)
+            .put("blockAds", settings.blockAds)
             .put("sniffer", settings.sniffer)
+            .put("sniffingTargets", settings.sniffingTargets)
+            .put("socksPort", settings.socksPort)
+            .put("httpPort", settings.httpPort)
+            .put("tcpMptcp", settings.tcpMptcp)
+            .put("logLevel", settings.logLevel)
             .put("perAppProxy", settings.perAppProxy)
+            .put("perAppMode", settings.perAppMode)
             .put("autoConnect", settings.autoConnect)
             .put("selectedProfileId", settings.selectedProfileId ?: "")
             .put("allowedApps", JSONArray(settings.allowedApps.toList()))
             .put("bypassApps", JSONArray(settings.bypassApps.toList()))
         prefs.edit().putString(KEY_SETTINGS, o.toString()).apply()
-        AstraLogger.i("Repo", "saveSettings dns=${settings.dns} theme=${settings.themeMode}")
+        AstraLogger.i("Repo", "saveSettings dns=${settings.dns} mtu=${settings.tunMtu} routing=${settings.routingMode}")
         AstraController.onSettingsChanged(settings)
     }
 

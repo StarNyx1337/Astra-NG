@@ -19,12 +19,10 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ArrowDownward
 import androidx.compose.material.icons.rounded.ArrowUpward
-import androidx.compose.material.icons.rounded.Block
-import androidx.compose.material.icons.rounded.Dns
 import androidx.compose.material.icons.rounded.PowerSettingsNew
+import androidx.compose.material.icons.rounded.QrCode2
 import androidx.compose.material.icons.rounded.Schedule
-import androidx.compose.material.icons.rounded.Shield
-import androidx.compose.material.icons.rounded.Speed
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.VpnKey
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -43,8 +41,8 @@ import androidx.compose.ui.unit.sp
 import wrok.astra.vpn.core.AstraController
 import wrok.astra.vpn.data.ProxySettings
 import wrok.astra.vpn.ui.components.AstraCard
-import wrok.astra.vpn.ui.components.ModuleToggleRow
 import wrok.astra.vpn.ui.components.SectionLabel
+import wrok.astra.vpn.ui.components.SettingRow
 import wrok.astra.vpn.ui.components.formatBytes
 import wrok.astra.vpn.ui.components.formatDuration
 import wrok.astra.vpn.ui.theme.AstraPrimary
@@ -57,8 +55,9 @@ fun DashboardScreen(
     settings: ProxySettings,
     profileCount: Int,
     onToggleConnect: () -> Unit,
-    onSettingsChanged: (ProxySettings) -> Unit,
     onGoProfiles: () -> Unit,
+    onScanQr: () -> Unit,
+    onGoTunSettings: () -> Unit,
 ) {
     val connected = state.status == AstraController.Status.CONNECTED
     val connecting = state.status == AstraController.Status.CONNECTING
@@ -136,7 +135,9 @@ fun DashboardScreen(
                         )
                     }
                     if (connecting) {
-                        LinearProgressIndicatorCompat()
+                        androidx.compose.material3.LinearProgressIndicator(
+                            modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+                        )
                     }
                     Spacer(Modifier.height(18.dp))
                     Row(
@@ -151,57 +152,36 @@ fun DashboardScreen(
             }
         }
 
+        SectionLabel("快捷操作")
+        AstraCard {
+            Column {
+                SettingRow(
+                    icon = Icons.Rounded.QrCode2,
+                    title = "扫码订阅",
+                    subtitle = "扫描二维码添加订阅或节点分享链接",
+                    onClick = onScanQr,
+                )
+                SettingRow(
+                    icon = Icons.Rounded.Settings,
+                    title = "TUN 设置",
+                    subtitle = "隧道地址、MTU、路由模式与分应用代理",
+                    onClick = onGoTunSettings,
+                )
+            }
+        }
+
         SectionLabel("核心状态")
         AstraCard {
             Column {
                 InfoLine("引擎", "V2Ray Core (JNI)")
                 InfoLine("运行模式", if (settings.transparentProxy) "TUN 透明代理" else "本地 SOCKS / HTTP")
+                InfoLine("隧道", "${settings.tunIpv4Address}/${settings.tunIpv4Prefix} · MTU ${settings.tunMtu}")
+                InfoLine("路由", routingModeLabel(settings.routingMode))
                 InfoLine("DNS", settings.dns)
+                InfoLine("探测", if (settings.sniffer) "已开启 (${settings.sniffingTargets})" else "已关闭")
+                InfoLine("分应用", if (settings.perAppProxy) appModeLabel(settings.perAppMode) else "全部应用")
+                InfoLine("本地端口", "SOCKS ${settings.socksPort} · HTTP ${settings.httpPort}")
                 InfoLine("核心库", if (state.coreAvailable) "libv2ray.so 已就绪" else "未集成 libv2ray.so")
-            }
-        }
-
-        SectionLabel("功能开关", actionText = "管理节点", onAction = onGoProfiles)
-        AstraCard {
-            Column {
-                ModuleToggleRow(
-                    icon = Icons.Rounded.VpnKey,
-                    title = "透明代理",
-                    subtitle = "接管全局 TCP/UDP 流量并交由核心处理",
-                    checked = settings.transparentProxy,
-                    onCheckedChange = { onSettingsChanged(settings.copy(transparentProxy = it)) },
-                )
-                ModuleToggleRow(
-                    icon = Icons.Rounded.Block,
-                    title = "广告拦截",
-                    subtitle = "使用 geosite:category-ads-all 规则拦截广告域名",
-                    checked = settings.blockAds,
-                    onCheckedChange = { onSettingsChanged(settings.copy(blockAds = it)) },
-                    accent = Color(0xFFFF6B81),
-                )
-                ModuleToggleRow(
-                    icon = Icons.Rounded.Speed,
-                    title = "流量探测 Sniffer",
-                    subtitle = "识别 TCP 流量中的真实域名以优化路由",
-                    checked = settings.sniffer,
-                    onCheckedChange = { onSettingsChanged(settings.copy(sniffer = it)) },
-                    accent = Color(0xFF5CE1E6),
-                )
-                ModuleToggleRow(
-                    icon = Icons.Rounded.Dns,
-                    title = "IPv6 支持",
-                    subtitle = "为 TUN 接口添加 IPv6 地址与默认路由",
-                    checked = settings.ipv6,
-                    onCheckedChange = { onSettingsChanged(settings.copy(ipv6 = it)) },
-                )
-                ModuleToggleRow(
-                    icon = Icons.Rounded.Shield,
-                    title = "分应用代理",
-                    subtitle = "仅代理白名单应用或绕过指定应用",
-                    checked = settings.perAppProxy,
-                    onCheckedChange = { onSettingsChanged(settings.copy(perAppProxy = it)) },
-                    accent = Color(0xFFB49BFF),
-                )
             }
         }
         Spacer(Modifier.height(12.dp))
@@ -226,18 +206,16 @@ private fun InfoLine(label: String, value: String) {
         modifier = Modifier
             .fillMaxWidth()
             .padding(vertical = 7.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(label, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
         Spacer(Modifier.weight(1f))
-        Text(value, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+        Text(
+            value,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.Medium,
+            maxLines = 2,
+            modifier = Modifier.padding(start = 12.dp),
+        )
     }
-}
-
-@Composable
-private fun LinearProgressIndicatorCompat() {
-    androidx.compose.material3.LinearProgressIndicator(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(top = 12.dp),
-    )
 }

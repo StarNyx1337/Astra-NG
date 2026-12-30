@@ -34,15 +34,46 @@ data class Subscription(
     val autoUpdate: Boolean = false,
 )
 
+object RoutingModes {
+    const val GLOBAL = 0
+    const val BYPASS_LAN = 1
+    const val BYPASS_CHINA = 2
+    const val BYPASS_LAN_AND_CHINA = 3
+}
+
+object DnsStrategies {
+    const val DEFAULT = 0
+    const val USE_IP = 1
+    const val USE_IPV4V6_ONLY = 2
+}
+
 data class ProxySettings(
     val themeMode: Int = 0,            // 0=深色 1=浅色 2=跟随系统
     val dynamicColor: Boolean = false,
-    val dns: String = "1.1.1.1,8.8.8.8",
-    val ipv6: Boolean = false,
-    val blockAds: Boolean = true,
+    // TUN 基础
     val transparentProxy: Boolean = true,
+    val tunMtu: Int = 1500,
+    val tunIpv4Address: String = "10.23.0.2",
+    val tunIpv4Prefix: Int = 32,
+    val ipv6: Boolean = false,
+    val tunIpv6Address: String = "fdfe:dcba:9876::2",
+    val tunIpv6Prefix: Int = 126,
+    val dns: String = "1.1.1.1,8.8.8.8",
+    val dnsStrategy: Int = DnsStrategies.DEFAULT,
+    // 路由与分流
+    val routingMode: Int = RoutingModes.GLOBAL,
+    val customRouting: String = "",
+    val blockAds: Boolean = true,
+    // 探测与本地端口
     val sniffer: Boolean = true,
+    val sniffingTargets: String = "http,tls",
+    val socksPort: Int = 10808,
+    val httpPort: Int = 10809,
+    val tcpMptcp: Boolean = false,
+    val logLevel: String = "warning",
+    // 分应用代理
     val perAppProxy: Boolean = false,
+    val perAppMode: Int = 0,           // 0=仅代理所选应用 1=绕过所选应用
     val autoConnect: Boolean = false,
     val selectedProfileId: String? = null,
     val allowedApps: Set<String> = emptySet(),
@@ -66,8 +97,14 @@ object ProfileParser {
                 link.startsWith("ss://", true) -> parseShadowsocks(link)
                 link.startsWith("socks://", true) || link.startsWith("socks5://", true) ->
                     parseUri(link, ProfileType.SOCKS)
+                // 只有带认证信息的 http(s)://user:pass@host:port#name 才是 HTTP 代理节点；
+                // 普通订阅地址不能被误解析成节点，否则扫码订阅会导入成假节点。
                 link.startsWith("http://", true) || link.startsWith("https://", true) ->
-                    parseUri(link, ProfileType.HTTP)
+                    if (link.substringAfter("://").substringBefore('/').contains('@')) {
+                        parseUri(link, ProfileType.HTTP)
+                    } else {
+                        null
+                    }
                 else -> null
             }
         }.getOrNull()
@@ -419,49 +456,60 @@ object ConfigBuilder {
 
     fun build(profile: ProxyProfile, settings: ProxySettings): String {
         val root = JSONObject()
-        root.put("log", JSONObject().put("loglevel", "warning"))
+        root.put("log", JSONObject().put("loglevel", settings.logLevel.ifBlank { "warning" }))
         root.put("stats", JSONObject())
 
         val dnsServers = settings.dns.split(",").map { it.trim() }.filter { it.isNotEmpty() }
         val dns = JSONObject()
-        val servers = org.json.JSONArray()
-        dnsServers.forEach { servers.put(it) }
-        dns.put("servers", servers)
+        dns.put("servers", dnsServers.toJsonArray())
+        if (settings.dnsStrategy == DnsStrategies.USE_IP) dns.put("queryStrategy", "UseIP")
+        if (settings.dnsStrategy == DnsStrategies.USE_IPV4V6_ONLY) dns.put("queryStrategy", "UseIPv4v6Only")
         root.put("dns", dns)
 
+        val sniffing = JSONObject()
+            .put("enabled", settings.sniffer)
+            .put("destOverride", settings.sniffingTargets.split(",").map { it.trim() }
+                .filter { it.equals("http", true) || it.equals("tls", true) }
+                .map { it.lowercase() }
+                .ifEmpty { listOf("http", "tls") }
+                .toJsonArray())
+        val tunInbound = JSONObject()
+            .put("tag", "tun-in")
+            .put("protocol", "dokodemo-door")
+            .put("listen", "127.0.0.1")
+            .put("port", 0)
+            .put("networks", org.json.JSONArray().put("tcp").put("udp"))
+            .put("settings", JSONObject().put("followRedirect", true))
+            .put("sniffing", sniffing)
         val inbounds = org.json.JSONArray()
-        inbounds.put(
-            JSONObject()
-                .put("tag", "tun-in")
-                .put("protocol", "dokodemo-door")
-                .put("listen", "127.0.0.1")
-                .put("port", 0)
-                .put("networks", org.json.JSONArray().put("tcp").put("udp"))
-                .put("settings", JSONObject().put("followRedirect", true)),
-        )
-        inbounds.put(
-            JSONObject()
-                .put("tag", "socks-in")
-                .put("protocol", "socks")
-                .put("listen", "127.0.0.1")
-                .put("port", 10808)
-                .put("settings", JSONObject().put("auth", "noauth").put("udp", true)),
-        )
+            .put(tunInbound)
+            .put(
+                JSONObject()
+                    .put("tag", "socks-in")
+                    .put("protocol", "socks")
+                    .put("listen", "127.0.0.1")
+                    .put("port", settings.socksPort.coerceIn(1024, 65535))
+                    .put("settings", JSONObject().put("auth", "noauth").put("udp", true))
+                    .put("sniffing", sniffing),
+            )
+            .put(
+                JSONObject()
+                    .put("tag", "http-in")
+                    .put("protocol", "http")
+                    .put("listen", "127.0.0.1")
+                    .put("port", settings.httpPort.coerceIn(1024, 65535))
+                    .put("sniffing", sniffing),
+            )
         root.put("inbounds", inbounds)
 
-        val outbound = buildOutbound(profile)
+        val outbound = buildOutbound(profile, settings)
         root.put("outbound", outbound)
-        root.put("outbounds", org.json.JSONArray().put(outbound).put(
-            JSONObject().put("tag", "direct").put("protocol", "freedom"),
-        ))
+        root.put("outbounds", org.json.JSONArray()
+            .put(outbound)
+            .put(JSONObject().put("tag", "direct").put("protocol", "freedom"))
+            .put(JSONObject().put("tag", "block").put("protocol", "blackhole")))
 
         val rules = org.json.JSONArray()
-        rules.put(
-            JSONObject()
-                .put("type", "field")
-                .put("ip", org.json.JSONArray().put("geoip:private"))
-                .put("outboundTag", "direct"),
-        )
         if (settings.blockAds) {
             rules.put(
                 JSONObject()
@@ -470,6 +518,33 @@ object ConfigBuilder {
                     .put("outboundTag", "block"),
             )
         }
+        val bypassLan = settings.routingMode == RoutingModes.BYPASS_LAN ||
+            settings.routingMode == RoutingModes.BYPASS_LAN_AND_CHINA
+        val bypassChina = settings.routingMode == RoutingModes.BYPASS_CHINA ||
+            settings.routingMode == RoutingModes.BYPASS_LAN_AND_CHINA
+        if (bypassLan) {
+            rules.put(
+                JSONObject()
+                    .put("type", "field")
+                    .put("ip", org.json.JSONArray().put("geoip:private"))
+                    .put("outboundTag", "direct"),
+            )
+        }
+        if (bypassChina) {
+            rules.put(
+                JSONObject()
+                    .put("type", "field")
+                    .put("domain", org.json.JSONArray().put("geosite:cn"))
+                    .put("outboundTag", "direct"),
+            )
+            rules.put(
+                JSONObject()
+                    .put("type", "field")
+                    .put("ip", org.json.JSONArray().put("geoip:cn"))
+                    .put("outboundTag", "direct"),
+            )
+        }
+        appendCustomRouting(rules, settings.customRouting)
         root.put("routing", JSONObject()
             .put("domainStrategy", "IPIfNonMatch")
             .put("rules", rules))
@@ -480,15 +555,45 @@ object ConfigBuilder {
         return root.toString(2)
     }
 
-    private fun buildOutbound(profile: ProxyProfile): JSONObject {
+    /** 自定义路由：每行 direct:域名 / block:域名 / proxy:域名，也支持 CIDR / IP */
+    private fun appendCustomRouting(rules: org.json.JSONArray, text: String) {
+        for (line in text.lineSequence()) {
+            val s = line.trim()
+            if (s.isEmpty() || s.startsWith("#")) continue
+            val parts = s.split(":", limit = 2)
+            if (parts.size != 2) continue
+            val tag = parts[0].trim().lowercase()
+            val target = parts[1].trim()
+            if (tag !in setOf("direct", "block", "proxy") || target.isEmpty()) continue
+            val key = if (target.contains('/') || target.matches(Regex("[0-9.:a-fA-F]+"))) "ip" else "domain"
+            rules.put(
+                JSONObject()
+                    .put("type", "field")
+                    .put(key, org.json.JSONArray().put(target))
+                    .put("outboundTag", if (tag == "proxy") "proxy" else tag),
+            )
+        }
+    }
+
+    private fun buildOutbound(profile: ProxyProfile, settings: ProxySettings): JSONObject {
         val tag = "proxy"
-        return when (profile.type) {
+        val outbound = when (profile.type) {
             ProfileType.VMESS -> buildVmess(profile, tag)
             ProfileType.VLESS -> buildVless(profile, tag)
             ProfileType.TROJAN -> buildTrojan(profile, tag)
             ProfileType.SHADOWSOCKS -> buildShadowsocks(profile, tag)
             ProfileType.SOCKS, ProfileType.HTTP -> buildSimple(profile, tag)
         }
+        if (settings.tcpMptcp) {
+            val stream = outbound.optJSONObject("streamSettings") ?: JSONObject().also {
+                outbound.put("streamSettings", it)
+            }
+            val sockopt = stream.optJSONObject("sockopt") ?: JSONObject().also {
+                stream.put("sockopt", it)
+            }
+            sockopt.put("tcpMptcp", true)
+        }
+        return outbound
     }
 
     private fun queryOf(raw: String): Map<String, String> {

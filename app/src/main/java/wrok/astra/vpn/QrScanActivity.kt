@@ -2,19 +2,23 @@ package wrok.astra.vpn
 
 import android.Manifest
 import android.app.Activity
+import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Canvas
 import android.graphics.ImageFormat
+import android.graphics.Paint
 import android.hardware.Camera
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.HandlerThread
 import android.os.Message
-import android.util.Log
+import android.view.Gravity
 import android.view.Surface
 import android.view.SurfaceHolder
 import android.view.SurfaceView
+import android.view.View
 import android.view.WindowManager
 import android.widget.FrameLayout
 import android.widget.TextView
@@ -39,6 +43,7 @@ class QrScanActivity : Activity(), SurfaceHolder.Callback, Camera.PreviewCallbac
     }
 
     private var camera: Camera? = null
+    private var cameraOpening = false
     private var previewHolder: SurfaceHolder? = null
     private var workerThread: HandlerThread? = null
     private var workerHandler: Handler? = null
@@ -60,17 +65,29 @@ class QrScanActivity : Activity(), SurfaceHolder.Callback, Camera.PreviewCallbac
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         val root = FrameLayout(this)
         val surface = SurfaceView(this)
+        root.addView(surface, FrameLayout.LayoutParams(-1, -1))
+        root.addView(ViewfinderView(this), FrameLayout.LayoutParams(-1, -1))
         val overlay = TextView(this).apply {
-            text = "扫码"
+            text = "对准二维码添加订阅"
             textSize = 16f
             setTextColor(0xFFE6ECFF.toInt())
             setBackgroundColor(0x990B0F19.toInt())
-            alpha = 0.85f
+            alpha = 0.9f
         }
-        root.addView(surface, FrameLayout.LayoutParams(-1, -1))
-        root.addView(overlay, FrameLayout.LayoutParams(-2, -2, android.view.Gravity.TOP or android.view.Gravity.CENTER_HORIZONTAL).apply {
-            topMargin = 48
-        })
+        root.addView(
+            overlay,
+            FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply { topMargin = 48 },
+        )
+        val hint = TextView(this).apply {
+            text = "支持 V2rayNG / Clash 订阅与节点分享链接"
+            textSize = 12f
+            setTextColor(0xFFC9D4FF.toInt())
+            setBackgroundColor(0x990B0F19.toInt())
+        }
+        root.addView(
+            hint,
+            FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { bottomMargin = 64 },
+        )
         setContentView(root)
         statusView = overlay
         previewHolder = surface.holder
@@ -100,10 +117,13 @@ class QrScanActivity : Activity(), SurfaceHolder.Callback, Camera.PreviewCallbac
     }
 
     private fun openCamera() {
+        if (camera != null || cameraOpening) return
+        cameraOpening = true
         try {
-            camera = Camera.open()
-            camera?.setDisplayOrientation(90)
-            applyPreviewSize()
+            camera = Camera.open().also { cam ->
+                cam.setDisplayOrientation(90)
+                applyPreviewSize(cam)
+            }
             val holder = previewHolder
             if (holder != null && holder.surface?.isValid == true) {
                 startPreview(holder)
@@ -111,20 +131,19 @@ class QrScanActivity : Activity(), SurfaceHolder.Callback, Camera.PreviewCallbac
         } catch (t: Throwable) {
             AstraLogger.e("QrScan", "打开相机失败", t)
             fail("无法打开相机")
+        } finally {
+            cameraOpening = false
         }
     }
 
-    private fun applyPreviewSize() {
-        val cam = camera ?: return
+    private fun applyPreviewSize(cam: Camera) {
         val params = cam.parameters
         val sizes = params.supportedPreviewSizes ?: return
-        val targetRatio = 9.0 / 16.0
+        // 预览缓冲区始终是相机横屏坐标系（宽 > 高），setDisplayOrientation 只旋转屏幕显示
         val best = sizes
-            .filter { it.width <= 1280 && it.height <= 720 && it.width >= 320 }
-            .minByOrNull { abs((it.width.toDouble() / it.height) - targetRatio) }
-        if (best != null) {
-            params.setPreviewSize(best.width, best.height)
-        }
+            .filter { it.width >= it.height && it.width <= 1280 && it.width >= 320 }
+            .minByOrNull { abs(it.width.toDouble() / it.height - 16.0 / 9.0) }
+        if (best != null) params.setPreviewSize(best.width, best.height)
         params.previewFormat = ImageFormat.NV21
         if (params.supportedFocusModes?.contains(Camera.Parameters.FOCUS_MODE_CONTINUOUS_PICTURE) == true) {
             params.focusMode = Camera.Parameters.FOCUS_MODE_CONTINUOUS_PICTURE
@@ -135,8 +154,11 @@ class QrScanActivity : Activity(), SurfaceHolder.Callback, Camera.PreviewCallbac
     private fun startPreview(holder: SurfaceHolder) {
         val cam = camera ?: return
         try {
+            cam.stopPreview()
             cam.setPreviewDisplay(holder)
+            applyPreviewSize(cam)
             cam.startPreview()
+            cam.setPreviewCallbackWithBuffer(null)
             cam.setPreviewCallbackWithBuffer(this)
             val size = cam.parameters.previewSize
             val bufferSize = size.width * size.height * ImageFormat.getBitsPerPixel(ImageFormat.NV21) / 8
@@ -152,17 +174,14 @@ class QrScanActivity : Activity(), SurfaceHolder.Callback, Camera.PreviewCallbac
     }
 
     override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {
-        if (holder.surface == null) return
-        runCatching {
-            camera?.stopPreview()
-            camera?.setPreviewDisplay(holder)
-            applyPreviewSize()
-            camera?.startPreview()
-        }
+        if (holder.surface?.isValid == true) startPreview(holder)
     }
 
     override fun surfaceDestroyed(holder: SurfaceHolder) {
-        runCatching { camera?.stopPreview(); camera?.setPreviewCallback(null) }
+        runCatching {
+            camera?.stopPreview()
+            camera?.setPreviewCallbackWithBuffer(null)
+        }
     }
 
     override fun onPreviewFrame(data: ByteArray, cam: Camera) {
@@ -204,7 +223,7 @@ class QrScanActivity : Activity(), SurfaceHolder.Callback, Camera.PreviewCallbac
         if (decoded.compareAndSet(false, true)) {
             statusView.text = message
             AstraLogger.w("QrScan", message)
-            statusView.postDelayed({ finish() }, 1500)
+            statusView.postDelayed({ finish() }, 1800)
         }
     }
 
@@ -222,4 +241,43 @@ class QrScanActivity : Activity(), SurfaceHolder.Callback, Camera.PreviewCallbac
     }
 
     private data class DecodeJob(val cam: Camera, val data: ByteArray, val width: Int, val height: Int)
+
+    private class ViewfinderView(context: Context) : View(context) {
+        private val framePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = 0xFF7CE7FF.toInt()
+            strokeWidth = 3f
+            style = Paint.Style.STROKE
+        }
+        private val cornerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = 0xFF7CE7FF.toInt()
+            strokeWidth = 10f
+            style = Paint.Style.STROKE
+        }
+        private val shadePaint = Paint().apply { color = 0x55000000 }
+
+        init { setWillNotDraw(false) }
+
+        override fun onDraw(canvas: Canvas) {
+            val size = minOf(width, height) * 0.72f
+            val left = (width - size) / 2f
+            val top = (height - size) / 2f
+            val right = left + size
+            val bottom = top + size
+            canvas.drawRect(0f, 0f, width.toFloat(), top, shadePaint)
+            canvas.drawRect(0f, bottom, width.toFloat(), height.toFloat(), shadePaint)
+            canvas.drawRect(0f, top, left, bottom, shadePaint)
+            canvas.drawRect(right, top, width.toFloat(), bottom, shadePaint)
+            canvas.drawRect(left, top, right, bottom, framePaint)
+            val c = size * 0.16f
+            canvas.drawLines(
+                floatArrayOf(
+                    left, top + c, left, top, left, top, left + c, top,
+                    right - c, top, right, top, right, top, right, top + c,
+                    left, bottom - c, left, bottom, left, bottom, left + c, bottom,
+                    right - c, bottom, right, bottom, right, bottom, right, bottom - c,
+                ),
+                cornerPaint,
+            )
+        }
+    }
 }

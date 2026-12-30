@@ -21,8 +21,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -59,11 +63,21 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+private data class ImportOutcome(val profiles: Int = 0, val subscriptionUrl: String? = null)
+
+/** 区分订阅地址与 HTTP 代理分享链接（分享链接一定带 user:pass@ 与 #名称） */
+private fun isSubscriptionUrl(text: String): Boolean {
+    if (!text.startsWith("http://", true) && !text.startsWith("https://", true)) return false
+    val authority = text.substringAfter("://").substringBefore('/').substringBefore('?').substringBefore('#')
+    return !authority.contains('@') && !text.contains('#')
+}
+
 @Composable
 private fun AstraApp() {
     val context = LocalContext.current
     val repo = remember { AstraRepository.get() }
     val scope = rememberCoroutineScope()
+    val snackbarHostState = remember { SnackbarHostState() }
 
     var revision by remember { mutableIntStateOf(0) }
     val profiles = remember(revision) { repo.loadProfiles() }
@@ -72,7 +86,16 @@ private fun AstraApp() {
     val controllerState by AstraController.state.collectAsState()
 
     var tab by rememberSaveable { mutableIntStateOf(0) }
+    var scrollToTun by remember { mutableStateOf(false) }
     var qrStatus by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(qrStatus) {
+        val message = qrStatus ?: return@LaunchedEffect
+        runCatching {
+            snackbarHostState.showSnackbar(message, duration = SnackbarDuration.Long)
+        }
+        qrStatus = null
+    }
 
     fun refresh() { revision++ }
 
@@ -81,8 +104,11 @@ private fun AstraApp() {
         settings = next
     }
 
-    fun importLinks(text: String): Int {
-        val parsed = SubscriptionParser.parse(text)
+    fun importLinks(text: String): ImportOutcome {
+        val trimmed = text.trim()
+        if (trimmed.isEmpty()) return ImportOutcome()
+        if (isSubscriptionUrl(trimmed)) return ImportOutcome(subscriptionUrl = trimmed)
+        val parsed = SubscriptionParser.parse(trimmed)
         if (parsed.isNotEmpty()) {
             val existing = repo.loadProfiles()
             val known = existing.map { it.raw }.toSet()
@@ -93,10 +119,11 @@ private fun AstraApp() {
             }
             AstraLogger.i("Import", "parsed=${parsed.size} fresh=${fresh.size}")
         }
-        return parsed.size
+        return ImportOutcome(profiles = parsed.size)
     }
 
-    suspend fun fetchSubscription(sub: Subscription) {
+    /** 返回拉取到的节点数；网络失败返回 -1 */
+    suspend fun fetchSubscription(sub: Subscription): Int {
         val body = withContext(Dispatchers.IO) {
             runCatching {
                 val conn = URL(sub.url).openConnection() as HttpURLConnection
@@ -106,9 +133,10 @@ private fun AstraApp() {
                 conn.setRequestProperty("User-Agent", "AstraNG/1.0")
                 conn.inputStream.use { it.readBytes().toString(Charsets.UTF_8) }
             }.getOrNull()
-        } ?: run {
+        }
+        if (body == null) {
             AstraLogger.w("Subscription", "fetch failed url=${sub.url.take(120)}")
-            return
+            return -1
         }
         val imported = SubscriptionParser.parse(body).map { it.copy(subscriptionId = sub.id) }
         AstraLogger.i("Subscription", "fetched ${imported.size} profiles from ${sub.name}")
@@ -122,6 +150,17 @@ private fun AstraApp() {
             },
         )
         refresh()
+        return imported.size
+    }
+
+    fun addSubscription(url: String, name: String = "扫码订阅"): Subscription {
+        val existing = repo.loadSubscriptions().firstOrNull { it.url == url }
+        if (existing != null) return existing
+        val sub = Subscription(name = name, url = url)
+        repo.saveSubscriptions(listOf(sub) + repo.loadSubscriptions())
+        refresh()
+        AstraLogger.i("Subscription", "added name=$name url=${url.take(120)}")
+        return sub
     }
 
     val vpnPermission = rememberLauncherForActivityResult(
@@ -148,20 +187,20 @@ private fun AstraApp() {
         val text = result.data?.getStringExtra(QrScanActivity.EXTRA_RESULT)?.trim().orEmpty()
         if (text.isBlank()) return@rememberLauncherForActivityResult
         AstraLogger.i("Qr", "scanned length=${text.length}")
-        val imported = importLinks(text)
+        val outcome = importLinks(text)
         when {
-            imported > 0 -> {
-                qrStatus = "扫码导入 $imported 个节点"
-                tab = 1
-            }
-            text.startsWith("http://") || text.startsWith("https://") -> {
-                val sub = Subscription(name = "扫码订阅", url = text)
-                repo.saveSubscriptions(listOf(sub) + repo.loadSubscriptions())
-                refresh()
-                qrStatus = "已添加订阅，正在拉取节点"
-                AstraLogger.i("Qr", "subscription added url=${text.take(120)}")
-                scope.launch { fetchSubscription(sub) }
+            outcome.subscriptionUrl != null -> {
+                val sub = addSubscription(outcome.subscriptionUrl)
+                qrStatus = "已添加订阅「${sub.name}」，正在拉取节点"
                 tab = 2
+                scope.launch {
+                    val count = fetchSubscription(sub)
+                    qrStatus = if (count >= 0) "订阅拉取完成，导入 $count 个节点" else "订阅已保存，但拉取失败，请检查网络"
+                }
+            }
+            outcome.profiles > 0 -> {
+                qrStatus = "扫码导入 ${outcome.profiles} 个节点"
+                tab = 1
             }
             else -> {
                 qrStatus = "未识别到有效订阅或分享链接"
@@ -171,12 +210,18 @@ private fun AstraApp() {
         }
     }
 
+    fun launchQrScanner() {
+        qrScanner.launch(Intent(context, QrScanActivity::class.java))
+    }
+
     AstraTheme(themeMode = settings.themeMode, dynamicColor = settings.dynamicColor) {
         Scaffold(
+            snackbarHost = { SnackbarHost(snackbarHostState) },
             topBar = {
                 AstraTopBar(
                     connected = controllerState.status == AstraController.Status.CONNECTED,
-                    onSettingsClick = { tab = 3 },
+                    onScanClick = { launchQrScanner() },
+                    onSettingsClick = { scrollToTun = false; tab = 3 },
                 )
             },
             bottomBar = {
@@ -190,7 +235,7 @@ private fun AstraApp() {
                     items.forEach { (index, icon, label) ->
                         NavigationBarItem(
                             selected = tab == index,
-                            onClick = { tab = index },
+                            onClick = { if (index != 3) scrollToTun = false; tab = index },
                             icon = { Icon(icon, contentDescription = label) },
                             label = { Text(label) },
                         )
@@ -209,8 +254,9 @@ private fun AstraApp() {
                         settings = settings,
                         profileCount = profiles.size,
                         onToggleConnect = { toggleConnection() },
-                        onSettingsChanged = { updateSettings(it) },
                         onGoProfiles = { tab = 1 },
+                        onScanQr = { launchQrScanner() },
+                        onGoTunSettings = { scrollToTun = true; tab = 3 },
                     )
                     1 -> ProfilesScreen(
                         profiles = profiles,
@@ -220,16 +266,17 @@ private fun AstraApp() {
                             updateSettings(repo.loadSettings())
                         },
                         onDelete = { repo.deleteProfile(it.id); refresh() },
-                        onImportLinks = { importLinks(it) },
+                        onImportLinks = { importLinks(it).profiles },
                     )
                     2 -> SubscriptionsScreen(
                         subscriptions = subscriptions,
                         profiles = profiles,
                         onAddSubscription = { name, url ->
-                            val sub = Subscription(name = name, url = url)
-                            repo.saveSubscriptions(listOf(sub) + repo.loadSubscriptions())
-                            refresh()
-                            scope.launch { fetchSubscription(sub) }
+                            val sub = addSubscription(url, name.ifBlank { "订阅 ${subscriptions.size + 1}" })
+                            scope.launch {
+                                val count = fetchSubscription(sub)
+                                qrStatus = if (count >= 0) "已导入 $count 个节点" else "订阅已保存，但拉取失败"
+                            }
                         },
                         onRefresh = { sub -> scope.launch { fetchSubscription(sub) } },
                         onDelete = { sub ->
@@ -237,9 +284,8 @@ private fun AstraApp() {
                             repo.saveProfiles(repo.loadProfiles().filterNot { it.subscriptionId == sub.id })
                             refresh()
                         },
-                        onImportLinks = { importLinks(it) },
-                        onScanQr = { qrScanner.launch(Intent(context, QrScanActivity::class.java)) },
-                        qrStatus = qrStatus,
+                        onImportLinks = { importLinks(it).profiles },
+                        onScanQr = { launchQrScanner() },
                     )
                     3 -> SettingsScreen(
                         settings = settings,
@@ -248,6 +294,7 @@ private fun AstraApp() {
                         onImportBackup = { repo.importBackup(it) },
                         logPath = AstraLogger.logDirectory(context),
                         onTestLog = { AstraLogger.test() },
+                        scrollToTun = scrollToTun,
                     )
                 }
             }

@@ -36,30 +36,48 @@ class AstraVpnService : VpnService() {
             return
         }
 
-        val firstDns = settings.dns.split(",").map { it.trim() }.firstOrNull { it.isNotEmpty() } ?: "1.1.1.1"
+        val dnsServers = settings.dns.split(",").map { it.trim() }.filter { it.isNotEmpty() }
+        val firstDns = dnsServers.firstOrNull() ?: "1.1.1.1"
+        val mtu = settings.tunMtu.coerceIn(576, 1500)
+        val ipv4Address = settings.tunIpv4Address.ifBlank { "10.23.0.2" }
+        val ipv4Prefix = settings.tunIpv4Prefix.coerceIn(8, 32)
         val builder = Builder()
             .setSession("AstraNG · ${profile.name}")
-            .setMtu(1500)
-            .addAddress("10.23.0.2", 32)
-            .addRoute("0.0.0.0", 0)
-            .addDnsServer(firstDns)
-            .addSearchDomain("local")
+            .setMtu(mtu)
+            .addAddress(ipv4Address, ipv4Prefix)
+
+        if (settings.transparentProxy) {
+            builder.addRoute("0.0.0.0", 0)
+        }
+        dnsServers.forEach { runCatching { builder.addDnsServer(it) } }
+        builder.addSearchDomain("local")
 
         if (settings.ipv6) {
-            builder.addAddress("fdfe:dcba:9876::2", 126)
-                .addRoute("::", 0)
+            builder.addAddress(
+                settings.tunIpv6Address.ifBlank { "fdfe:dcba:9876::2" },
+                settings.tunIpv6Prefix.coerceIn(64, 128),
+            )
+            if (settings.transparentProxy) builder.addRoute("::", 0)
         }
 
         if (settings.perAppProxy) {
-            if (settings.allowedApps.isNotEmpty()) {
-                settings.allowedApps.forEach { runCatching { builder.addAllowedApplication(it) } }
+            val selected = if (settings.perAppMode == 0) settings.allowedApps else settings.bypassApps
+            if (settings.perAppMode == 0) {
+                // 白名单模式：若尚未选择任何应用，不限制任何应用，避免整条隧道无流量
+                if (selected.isNotEmpty()) {
+                    selected.forEach { runCatching { builder.addAllowedApplication(it) } }
+                }
             } else {
-                settings.bypassApps.forEach { runCatching { builder.addDisallowedApplication(it) } }
+                selected.forEach { runCatching { builder.addDisallowedApplication(it) } }
             }
         }
 
         val fd = runCatching { builder.establish() }.getOrNull()
-        AstraLogger.i("VpnService", "establish fd=${fd != null} dns=$firstDns ipv6=${settings.ipv6}")
+        AstraLogger.i(
+            "VpnService",
+            "establish fd=${fd != null} mtu=$mtu addr=$ipv4Address/$ipv4Prefix dns=${dnsServers.size} " +
+                "ipv6=${settings.ipv6} tun=${settings.transparentProxy} routing=${settings.routingMode}",
+        )
         if (fd == null) {
             AstraController.reportError("建立 VPN 隧道失败，请检查系统授权")
             stopSelf()
