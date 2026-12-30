@@ -4,11 +4,25 @@ Licensed under MIT + NoClaude (see LICENSE).
 
 This project's architecture and proxy configuration format are inspired by
 V2rayNG (https://github.com/2dust/v2rayNG), which is distributed under the
-GNU General Public License v3.0. This repository contains independently
-written Kotlin/Java source code and does not copy V2rayNG source files.
+GNU General Public License v3.0. The Kotlin/Java application code in this
+repository is independently written.
 
-If you integrate any GPL-3.0 licensed upstream code (for example a prebuilt
-libv2ray.aar from V2rayNG), the combined work must comply with GPL-3.0 as
-required by that upstream license. See docs/V2RAY_CORE.md.
+Bundled third-party components:
+
+1. libv2ray.so (app/src/main/jniLibs/{arm64-v8a,armeabi-v7a}/libv2ray.so)
+   Built from AndroidLibXrayLite (https://github.com/2dust/AndroidLibXrayLite),
+   based on Xray-core (https://github.com/XTLS/Xray-core, MPL-2.0) and
+   gomobile JNI bindings. AndroidLibXrayLite is distributed under GPL-3.0.
+   The libv2ray.* and go.* Java binding classes in app/src/main/java are the
+   gomobile-generated bindings from AndroidLibXrayLite (BSD-style header).
+
+2. geoip.dat / geosite.dat (app/src/main/assets)
+   Rule data from Xray-core / v2fly releases (geosite: v2fly/domain-list-community,
+   geoip: Loyalsoldier/v2ray-rules-dat style data as packaged by AndroidLibXrayLite).
+
+Because the distributed APK includes GPL-3.0 components (AndroidLibXrayLite /
+libv2ray.so), distribution of the combined APK must comply with GPL-3.0 for
+those components; the project's original Kotlin/Java code remains available
+under MIT + NoClaude. See docs/V2RAY_CORE.md.
 
 App icon: AstraNG star-orbit artwork supplied by the project owner (docs/astrang-icon.png).

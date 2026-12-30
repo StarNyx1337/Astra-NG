@@ -13,6 +13,7 @@ import wrok.astra.vpn.R
 import wrok.astra.vpn.core.AstraController
 import wrok.astra.vpn.core.AstraLogger
 import wrok.astra.vpn.data.AstraRepository
+import wrok.astra.vpn.data.RoutingModes
 
 class AstraVpnService : VpnService() {
 
@@ -37,17 +38,25 @@ class AstraVpnService : VpnService() {
         }
 
         val dnsServers = settings.dns.split(",").map { it.trim() }.filter { it.isNotEmpty() }
-        val firstDns = dnsServers.firstOrNull() ?: "1.1.1.1"
         val mtu = settings.tunMtu.coerceIn(576, 1500)
         val ipv4Address = settings.tunIpv4Address.ifBlank { "10.23.0.2" }
         val ipv4Prefix = settings.tunIpv4Prefix.coerceIn(8, 32)
+        val bypassLan = settings.routingMode == RoutingModes.BYPASS_LAN ||
+            settings.routingMode == RoutingModes.BYPASS_LAN_AND_CHINA
         val builder = Builder()
             .setSession("AstraNG · ${profile.name}")
             .setMtu(mtu)
             .addAddress(ipv4Address, ipv4Prefix)
 
         if (settings.transparentProxy) {
-            builder.addRoute("0.0.0.0", 0)
+            if (bypassLan) {
+                ROUTED_IPV4.forEach { cidr ->
+                    val parts = cidr.split('/')
+                    runCatching { builder.addRoute(parts[0], parts[1].toInt()) }
+                }
+            } else {
+                builder.addRoute("0.0.0.0", 0)
+            }
         }
         dnsServers.forEach { runCatching { builder.addDnsServer(it) } }
         builder.addSearchDomain("local")
@@ -57,19 +66,35 @@ class AstraVpnService : VpnService() {
                 settings.tunIpv6Address.ifBlank { "fdfe:dcba:9876::2" },
                 settings.tunIpv6Prefix.coerceIn(64, 128),
             )
-            if (settings.transparentProxy) builder.addRoute("::", 0)
+            if (settings.transparentProxy) {
+                if (bypassLan) {
+                    builder.addRoute("2000::", 3)
+                    builder.addRoute("fc00::", 18)
+                } else {
+                    builder.addRoute("::", 0)
+                }
+            }
         }
 
-        if (settings.perAppProxy) {
-            val selected = if (settings.perAppMode == 0) settings.allowedApps else settings.bypassApps
-            if (settings.perAppMode == 0) {
-                // 白名单模式：若尚未选择任何应用，不限制任何应用，避免整条隧道无流量
-                if (selected.isNotEmpty()) {
-                    selected.forEach { runCatching { builder.addAllowedApplication(it) } }
-                }
+        // 分应用代理：与 Android VpnService 约束一致，白名单与黑名单互斥；
+        // 始终排除自身包名，避免应用自己的订阅/日志流量回环进隧道。
+        if (settings.perAppProxy && settings.perAppMode == 0) {
+            val allowed = settings.allowedApps.filter { it != packageName }
+            if (allowed.isNotEmpty()) {
+                allowed.forEach { runCatching { builder.addAllowedApplication(it) } }
             } else {
-                selected.forEach { runCatching { builder.addDisallowedApplication(it) } }
+                runCatching { builder.addDisallowedApplication(packageName) }
             }
+        } else {
+            runCatching { builder.addDisallowedApplication(packageName) }
+            if (settings.perAppProxy) {
+                settings.bypassApps.filter { it != packageName }
+                    .forEach { runCatching { builder.addDisallowedApplication(it) } }
+            }
+        }
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            runCatching { builder.setMetered(false) }
         }
 
         val fd = runCatching { builder.establish() }.getOrNull()
@@ -128,6 +153,17 @@ class AstraVpnService : VpnService() {
     }
 
     companion object {
+        /** 绕过局域网时使用的 IPv4 路由（排除私有网段，与 v2rayNG 保持一致） */
+        private val ROUTED_IPV4 = listOf(
+            "0.0.0.0/5", "8.0.0.0/7", "11.0.0.0/8", "12.0.0.0/6", "16.0.0.0/4",
+            "32.0.0.0/3", "64.0.0.0/2", "128.0.0.0/3", "160.0.0.0/5", "168.0.0.0/6",
+            "172.0.0.0/12", "172.32.0.0/11", "172.64.0.0/10", "172.128.0.0/9", "173.0.0.0/8",
+            "174.0.0.0/7", "176.0.0.0/4", "192.0.0.0/9", "192.128.0.0/11", "192.160.0.0/13",
+            "192.169.0.0/16", "192.170.0.0/15", "192.172.0.0/14", "192.176.0.0/12",
+            "192.192.0.0/10", "193.0.0.0/8", "194.0.0.0/7", "196.0.0.0/6", "200.0.0.0/5",
+            "208.0.0.0/4", "240.0.0.0/4",
+        )
+
         const val ACTION_CONNECT = "wrok.astra.vpn.action.CONNECT"
         const val ACTION_DISCONNECT = "wrok.astra.vpn.action.DISCONNECT"
     }

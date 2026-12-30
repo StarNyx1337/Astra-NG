@@ -107,7 +107,7 @@ class AstraRepository private constructor(context: Context) {
             transparentProxy = o.optBoolean("transparentProxy", true),
             tunMtu = o.optInt("tunMtu", 1500),
             tunIpv4Address = o.optString("tunIpv4Address", "10.23.0.2"),
-            tunIpv4Prefix = o.optInt("tunIpv4Prefix", 32),
+            tunIpv4Prefix = o.optInt("tunIpv4Prefix", 30),
             ipv6 = o.optBoolean("ipv6", false),
             tunIpv6Address = o.optString("tunIpv6Address", "fdfe:dcba:9876::2"),
             tunIpv6Prefix = o.optInt("tunIpv6Prefix", 126),

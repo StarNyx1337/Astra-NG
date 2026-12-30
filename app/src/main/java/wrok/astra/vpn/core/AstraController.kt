@@ -46,6 +46,7 @@ object AstraController {
     fun init(context: Context) {
         appContext = context.applicationContext
         val available = V2RayBridge.isCoreAvailable()
+        if (available) V2RayBridge.init(appContext)
         _state.value = _state.value.copy(coreAvailable = available)
         AstraLogger.i("Core", "init coreAvailable=$available")
     }
@@ -76,7 +77,7 @@ object AstraController {
             return
         }
         if (!V2RayBridge.isCoreAvailable()) {
-            reportError("未检测到 V2Ray 原生核心 (libv2ray.so)，请按 docs/V2RAY_CORE.md 集成后再连接")
+            reportError("原生核心 libv2ray.so 加载失败（当前设备 ABI 不支持或安装包损坏）")
             return
         }
         AstraLogger.i("Core", "connect profile=${profile.name} type=${profile.type}")
@@ -121,18 +122,23 @@ object AstraController {
             // ignore
         }
         scope.launch(Dispatchers.IO) {
-            runCatching { V2RayBridge.startV2Ray(config, rawFd, null) }
-                .onSuccess {
-                    AstraLogger.i("Core", "core started profile=${profile.name}")
-                    startedAt = System.currentTimeMillis()
-                    _state.value = _state.value.copy(
-                        status = Status.CONNECTED,
-                        profileName = profile.name,
-                        message = null,
-                    )
-                    startStatsLoop()
+            val ok = runCatching { V2RayBridge.start(config, rawFd) }
+                .getOrElse {
+                    reportError("启动核心失败：${it.message ?: "未知错误"}")
+                    return@launch
                 }
-                .onFailure { reportError("启动核心失败：${it.message ?: "未知错误"}") }
+            if (ok) {
+                AstraLogger.i("Core", "core started profile=${profile.name} version=${V2RayBridge.version()}")
+                startedAt = System.currentTimeMillis()
+                _state.value = _state.value.copy(
+                    status = Status.CONNECTED,
+                    profileName = profile.name,
+                    message = null,
+                )
+                startStatsLoop()
+            } else {
+                reportError("启动核心失败：请查看运行日志")
+            }
         }
     }
 
@@ -140,7 +146,7 @@ object AstraController {
         AstraLogger.i("Core", "core stopped")
         statsJob?.cancel()
         statsJob = null
-        runCatching { V2RayBridge.stopV2Ray() }
+        runCatching { V2RayBridge.stop() }
         startedAt = 0L
         _state.value = _state.value.copy(
             status = Status.DISCONNECTED,
@@ -161,7 +167,7 @@ object AstraController {
         statsJob = scope.launch {
             while (isActive) {
                 delay(2_000)
-                val stats = runCatching { V2RayBridge.queryStats("tun-in") }.getOrDefault(longArrayOf(0, 0))
+                val stats = runCatching { V2RayBridge.queryStats("proxy") }.getOrDefault(longArrayOf(0, 0))
                 val up = if (stats.size > 0) stats[0].coerceAtLeast(0) else 0
                 val down = if (stats.size > 1) stats[1].coerceAtLeast(0) else 0
                 _state.value = _state.value.copy(

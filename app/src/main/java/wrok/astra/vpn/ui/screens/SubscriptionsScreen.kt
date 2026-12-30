@@ -1,16 +1,20 @@
 package wrok.astra.vpn.ui.screens
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AddLink
@@ -20,13 +24,18 @@ import androidx.compose.material.icons.rounded.QrCode2
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.rememberTopAppBarState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -34,19 +43,22 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import wrok.astra.vpn.data.ProxyProfile
 import wrok.astra.vpn.data.Subscription
-import wrok.astra.vpn.ui.components.AstraCard
-import wrok.astra.vpn.ui.components.SectionLabel
-import wrok.astra.vpn.ui.components.SettingRow
-import wrok.astra.vpn.ui.theme.AstraPrimary
+import wrok.astra.vpn.ui.components.KsuArrowItem
+import wrok.astra.vpn.ui.components.KsuEmptyCard
+import wrok.astra.vpn.ui.components.KsuSegmentedGroup
+import wrok.astra.vpn.ui.components.KsuTopBar
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SubscriptionsScreen(
     subscriptions: List<Subscription>,
@@ -56,8 +68,8 @@ fun SubscriptionsScreen(
     onDelete: (Subscription) -> Unit,
     onImportLinks: (String) -> Int,
     onScanQr: () -> Unit,
-    qrStatus: String? = null,
 ) {
+    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(rememberTopAppBarState())
     var showAdd by remember { mutableStateOf(false) }
     var nameInput by remember { mutableStateOf("") }
     var urlInput by remember { mutableStateOf("") }
@@ -65,100 +77,77 @@ fun SubscriptionsScreen(
     var pasteInput by remember { mutableStateOf("") }
     var statusText by remember { mutableStateOf<String?>(null) }
 
-    LazyColumn(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(horizontal = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        item {
-            AstraCard {
+    Scaffold(
+        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
+        containerColor = MaterialTheme.colorScheme.background,
+        topBar = { KsuTopBar(title = "订阅", scrollBehavior = scrollBehavior) },
+    ) { padding ->
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding),
+            contentPadding = PaddingValues(horizontal = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(13.dp),
+        ) {
+            item {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Button(onClick = onScanQr, modifier = Modifier.weight(1f)) {
-                        Icon(Icons.Rounded.QrCode2, contentDescription = null)
+                    Button(
+                        onClick = onScanQr,
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Icon(Icons.Rounded.QrCode2, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(6.dp))
                         Text("扫码订阅")
                     }
-                    OutlinedButton(onClick = { showAdd = true }, modifier = Modifier.weight(1f)) {
+                    FilledTonalButton(
+                        onClick = { showAdd = true },
+                        modifier = Modifier.weight(1f),
+                    ) {
                         Text("手动添加")
                     }
                 }
             }
-        }
-        item {
-            SectionLabel(
-                title = "订阅组 (${subscriptions.size})",
-                actionText = "添加订阅",
-                onAction = { showAdd = true },
-            )
-        }
-        if (subscriptions.isEmpty()) {
-            item {
-                AstraCard {
+
+            if (statusText != null) {
+                item {
                     Text(
-                        "还没有订阅。点击右上角「添加订阅」粘贴 V2rayNG 或 Clash 订阅地址，或在下方直接导入分享链接。",
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        fontSize = 13.sp,
+                        text = statusText!!,
+                        color = MaterialTheme.colorScheme.primary,
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.padding(horizontal = 8.dp),
                     )
                 }
             }
-        }
-        items(subscriptions, key = { it.id }) { sub ->
-            val count = profiles.count { it.subscriptionId == sub.id }
-            AstraCard {
-                Column {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Rounded.AddLink, contentDescription = null, tint = AstraPrimary)
-                        Spacer(Modifier.width(10.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(sub.name, fontWeight = FontWeight.SemiBold)
-                            Text(
-                                sub.url,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                fontSize = 11.sp,
-                                maxLines = 1,
+
+            item {
+                KsuSegmentedGroup(title = "订阅组 (${subscriptions.size})") {
+                    if (subscriptions.isEmpty()) {
+                        KsuEmptyCard("还没有订阅。点击「扫码订阅」扫描二维码，或「手动添加」粘贴 V2rayNG / Clash 订阅地址。")
+                    } else {
+                        subscriptions.forEach { sub ->
+                            SubscriptionCard(
+                                sub = sub,
+                                count = profiles.count { it.subscriptionId == sub.id },
+                                onRefresh = { onRefresh(sub) },
+                                onDelete = { onDelete(sub) },
                             )
                         }
-                        IconButton(onClick = { onRefresh(sub) }) {
-                            Icon(Icons.Rounded.Refresh, contentDescription = "Refresh", tint = AstraPrimary)
-                        }
-                        IconButton(onClick = { onDelete(sub) }) {
-                            Icon(Icons.Rounded.Delete, contentDescription = "Delete", tint = MaterialTheme.colorScheme.error)
-                        }
                     }
-                    Spacer(Modifier.height(6.dp))
-                    Text(
-                        "节点 $count · 更新于 ${formatTime(sub.lastUpdated)}",
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        fontSize = 12.sp,
+                }
+            }
+
+            item {
+                KsuSegmentedGroup(title = "快捷导入") {
+                    KsuArrowItem(
+                        icon = Icons.Rounded.ContentPaste,
+                        title = "粘贴导入",
+                        summary = "从剪贴板 / 文本导入节点链接或 Clash 订阅",
+                        onClick = { showPaste = true },
                     )
                 }
             }
+            item { Spacer(Modifier.height(24.dp)) }
         }
-        item { SectionLabel("快捷导入") }
-        item {
-            AstraCard {
-                SettingRow(
-                    icon = Icons.Rounded.QrCode2,
-                    title = "扫码添加订阅",
-                    subtitle = "识别 V2rayNG / Clash 订阅地址或节点分享链接",
-                    onClick = onScanQr,
-                )
-                SettingRow(
-                    icon = Icons.Rounded.ContentPaste,
-                    title = "从剪贴板 / 文本导入节点",
-                    subtitle = "支持 V2rayNG 分享链接与 Clash YAML 订阅",
-                    onClick = { showPaste = true },
-                )
-                if (qrStatus != null) {
-                    Text(qrStatus!!, color = AstraPrimary, fontSize = 12.sp)
-                }
-                if (statusText != null) {
-                    Text(statusText!!, color = AstraPrimary, fontSize = 12.sp)
-                }
-            }
-        }
-        item { Spacer(Modifier.height(24.dp)) }
     }
 
     if (showAdd) {
@@ -196,7 +185,7 @@ fun SubscriptionsScreen(
                 TextButton(onClick = {
                     if (urlInput.isNotBlank()) {
                         onAddSubscription(nameInput.ifBlank { "订阅 ${subscriptions.size + 1}" }, urlInput.trim())
-                        statusText = "已添加订阅，点击刷新图标获取节点"
+                        statusText = "已添加订阅，正在拉取节点"
                         nameInput = ""
                         urlInput = ""
                     }
@@ -239,6 +228,80 @@ fun SubscriptionsScreen(
             },
             dismissButton = { TextButton(onClick = { showPaste = false }) { Text("取消") } },
         )
+    }
+}
+
+@Composable
+private fun SubscriptionCard(
+    sub: Subscription,
+    count: Int,
+    onRefresh: () -> Unit,
+    onDelete: () -> Unit,
+) {
+    val shape = RoundedCornerShape(16.dp)
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = shape,
+        color = MaterialTheme.colorScheme.surfaceBright,
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 64.dp)
+                .padding(start = 16.dp, end = 4.dp, top = 12.dp, bottom = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(MaterialTheme.colorScheme.secondaryContainer),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    Icons.Rounded.AddLink,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                    modifier = Modifier.size(22.dp),
+                )
+            }
+            Spacer(Modifier.width(14.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = sub.name,
+                    style = MaterialTheme.typography.bodyLarge,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = sub.url,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = "节点 $count · 更新于 ${formatTime(sub.lastUpdated)}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 2.dp),
+                )
+            }
+            IconButton(onClick = onRefresh) {
+                Icon(
+                    Icons.Rounded.Refresh,
+                    contentDescription = "刷新",
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            IconButton(onClick = onDelete) {
+                Icon(
+                    Icons.Rounded.Delete,
+                    contentDescription = "删除",
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
     }
 }
 

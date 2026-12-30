@@ -8,18 +8,23 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Dns
-import androidx.compose.material.icons.rounded.Home
-import androidx.compose.material.icons.rounded.Layers
-import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.filled.Dns
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Layers
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.outlined.Dns
+import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.Layers
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
@@ -36,15 +41,18 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import wrok.astra.vpn.core.AstraController
 import wrok.astra.vpn.core.AstraLogger
+import wrok.astra.vpn.core.V2RayBridge
 import wrok.astra.vpn.data.AstraRepository
 import wrok.astra.vpn.data.ProxySettings
 import wrok.astra.vpn.data.Subscription
 import wrok.astra.vpn.data.SubscriptionParser
-import wrok.astra.vpn.ui.components.AstraTopBar
 import wrok.astra.vpn.ui.screens.DashboardScreen
 import wrok.astra.vpn.ui.screens.ProfilesScreen
 import wrok.astra.vpn.ui.screens.SettingsScreen
@@ -84,6 +92,11 @@ private fun AstraApp() {
     val subscriptions = remember(revision) { repo.loadSubscriptions() }
     var settings by remember(revision) { mutableStateOf(repo.loadSettings()) }
     val controllerState by AstraController.state.collectAsState()
+    val coreVersion = remember {
+        if (V2RayBridge.isCoreAvailable()) {
+            V2RayBridge.version().substringAfter("Xray-core ", V2RayBridge.version())
+        } else ""
+    }
 
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var scrollToTun by remember { mutableStateOf(false) }
@@ -130,7 +143,7 @@ private fun AstraApp() {
                 conn.connectTimeout = 15_000
                 conn.readTimeout = 15_000
                 conn.instanceFollowRedirects = true
-                conn.setRequestProperty("User-Agent", "AstraNG/1.0")
+                conn.setRequestProperty("User-Agent", "AstraNG/1.1")
                 conn.inputStream.use { it.readBytes().toString(Charsets.UTF_8) }
             }.getOrNull()
         }
@@ -217,33 +230,45 @@ private fun AstraApp() {
     AstraTheme(themeMode = settings.themeMode, dynamicColor = settings.dynamicColor) {
         Scaffold(
             snackbarHost = { SnackbarHost(snackbarHostState) },
-            topBar = {
-                AstraTopBar(
-                    connected = controllerState.status == AstraController.Status.CONNECTED,
-                    onScanClick = { launchQrScanner() },
-                    onSettingsClick = { scrollToTun = false; tab = 3 },
-                )
-            },
+            containerColor = MaterialTheme.colorScheme.background,
             bottomBar = {
-                NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
-                    val items = listOf(
-                        Triple(0, Icons.Rounded.Home, stringResource(R.string.tab_home)),
-                        Triple(1, Icons.Rounded.Layers, stringResource(R.string.tab_profiles)),
-                        Triple(2, Icons.Rounded.Dns, stringResource(R.string.tab_subscriptions)),
-                        Triple(3, Icons.Rounded.Settings, stringResource(R.string.tab_settings)),
-                    )
-                    items.forEach { (index, icon, label) ->
+                val items = listOf(
+                    NavItem(0, Icons.Filled.Home, Icons.Outlined.Home, stringResource(R.string.tab_home)),
+                    NavItem(1, Icons.Filled.Layers, Icons.Outlined.Layers, stringResource(R.string.tab_profiles)),
+                    NavItem(2, Icons.Filled.Dns, Icons.Outlined.Dns, stringResource(R.string.tab_subscriptions)),
+                    NavItem(3, Icons.Filled.Settings, Icons.Outlined.Settings, stringResource(R.string.tab_settings)),
+                )
+                NavigationBar(
+                    containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                    tonalElevation = 0.dp,
+                ) {
+                    items.forEach { item ->
                         NavigationBarItem(
-                            selected = tab == index,
-                            onClick = { if (index != 3) scrollToTun = false; tab = index },
-                            icon = { Icon(icon, contentDescription = label) },
-                            label = { Text(label) },
+                            selected = tab == item.index,
+                            onClick = {
+                                if (item.index != 3) scrollToTun = false
+                                tab = item.index
+                            },
+                            icon = {
+                                Icon(
+                                    imageVector = if (tab == item.index) item.selectedIcon else item.unselectedIcon,
+                                    contentDescription = item.label,
+                                )
+                            },
+                            label = { Text(item.label, fontSize = 12.sp) },
+                            colors = NavigationBarItemDefaults.colors(
+                                selectedIconColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                                selectedTextColor = MaterialTheme.colorScheme.onSurface,
+                                indicatorColor = MaterialTheme.colorScheme.secondaryContainer,
+                                unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                            ),
                         )
                     }
                 }
             },
         ) { padding ->
-            Column(
+            Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(padding),
@@ -253,6 +278,7 @@ private fun AstraApp() {
                         state = controllerState,
                         settings = settings,
                         profileCount = profiles.size,
+                        coreVersion = coreVersion,
                         onToggleConnect = { toggleConnection() },
                         onGoProfiles = { tab = 1 },
                         onScanQr = { launchQrScanner() },
@@ -267,6 +293,7 @@ private fun AstraApp() {
                         },
                         onDelete = { repo.deleteProfile(it.id); refresh() },
                         onImportLinks = { importLinks(it).profiles },
+                        onScanQr = { launchQrScanner() },
                     )
                     2 -> SubscriptionsScreen(
                         subscriptions = subscriptions,
@@ -301,3 +328,10 @@ private fun AstraApp() {
         }
     }
 }
+
+private data class NavItem(
+    val index: Int,
+    val selectedIcon: ImageVector,
+    val unselectedIcon: ImageVector,
+    val label: String,
+)

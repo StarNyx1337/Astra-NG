@@ -9,7 +9,13 @@
 
 ## 界面与功能
 
-KernelSU 风格：深色底色 `#0B0F19`、圆角信息卡片、顶部状态胶囊、底部四项导航栏、开关式「模块」卡片。
+界面按 **KernelSU Manager（Material 3 Expressive）** 重做：
+
+- 每个页面使用 `LargeTopAppBar` 大标题折叠顶栏，内容区 16dp 边距、13dp 间距；
+- `SegmentedColumn` 风格分段卡片（16dp 圆角、2dp 间隙、`surfaceBright` 容器）承载设置项与信息项；
+- 首页状态卡根据连接状态切换 `primaryContainer` / `errorContainer` 容器色，右侧带 `StatusTag` 胶囊；
+- 底部导航使用「填充 / 描边」成对图标 + `secondaryContainer` 选中指示器；
+- 配色为 Material You TonalSpot：深色 `#111318` 中性底、深灰卡片 `#37393E`，支持浅色、跟随系统与 Android 12+ 动态取色。
 
 | 标签页 | 功能 |
 | --- | --- |
@@ -82,9 +88,17 @@ KernelSU 风格：深色底色 `#0B0F19`、圆角信息卡片、顶部状态胶�
 - Compose 顶栏使用独立的纯 PNG 资源 `drawable-nodpi/ic_astrang_mark.png`，不再加载 `mipmap-anydpi-v26/ic_launcher.xml`：修复 Android 8.x（API 26/27）上 `painterResource` 解析自适应图标 XML 抛出 `IllegalArgumentException: Only VectorDrawables and rasterized asset types are supported` 导致的启动崩溃。通知小图标同时改为多密度 PNG，规避部分厂商 ROM 对 vector small icon 的兼容问题。
 - `AstraCard` 内容容器由 `Box` 改为 `Column`：修复设置页与订阅页多个设置行叠在同一坐标导致的文字重叠。
 
-## 集成 V2Ray 原生核心
+## 内置原生核心 libv2ray.so
 
-本仓库定义了 JNI 边界 `wrok.astra.vpn.core.V2RayBridge`，但**不内置** `libv2ray.so`，以免与上游许可证冲突。集成步骤见 [docs/V2RAY_CORE.md](docs/V2RAY_CORE.md)。未集成核心时应用可正常打开并管理节点，连接时会提示缺少核心库。
+APK 已内置真实核心，无需额外集成即可连接：
+
+- `app/src/main/jniLibs/arm64-v8a/libv2ray.so` 与 `app/src/main/jniLibs/armeabi-v7a/libv2ray.so`：由 [AndroidLibXrayLite](https://github.com/2dust/AndroidLibXrayLite)（Xray-core 26.12.22 + TUN 栈 + gomobile 绑定）构建的原生库，文件名为 `libv2ray.so`；
+- `app/src/main/java/libv2ray/*.java`、`app/src/main/java/go/*.java`：gomobile 生成的 Java 绑定，`go/Seq.java` 中加载库名已改为 `System.loadLibrary("v2ray")`；
+- `app/src/main/assets/geoip.dat`、`geosite.dat`：分流与广告拦截规则数据，首次启动拷贝到 `files/core-assets/` 并交给 `Libv2ray.initCoreEnv`；
+- `wrok.astra.vpn.core.V2RayBridge` 负责 `Seq.setContext` → `initCoreEnv` → `newCoreController` → `startLoop(config, tunFd)` / `stopLoop`，并通过 `queryAllOutboundTrafficStats` 读取 `proxy` 出站的上/下行流量；
+- `ConfigBuilder` 输出新版 Xray 扁平出站格式与 `protocol: "tun"` 入站（TUN fd 由 `startLoop` 注入 `xray.tun.fd`），已用官方 Xray 26.12.22 二进制对 VLESS / VMess / Trojan / Shadowsocks / SOCKS / HTTP 六种配置逐一 `-test` 校验通过。
+
+细节见 [docs/V2RAY_CORE.md](docs/V2RAY_CORE.md)。
 
 ## 应用图标
 
@@ -94,4 +108,4 @@ KernelSU 风格：深色底色 `#0B0F19`、圆角信息卡片、顶部状态胶�
 
 本项目自身代码使用 **MIT + NoClaude**（`MIT AND LicenseRef-NoClaude`）：在 MIT 条款基础上禁止 Anthropic / Claude 系列工具使用与训练本代码。
 
-V2rayNG 上游为 **GPL-3.0**；本项目是独立编写的 Kotlin/Java 实现，仅参考其节点协议与配置格式，未复制其源码。如果你把 GPL-3.0 的 `libv2ray.aar` 或 V2rayNG 源码直接合入，则合并后的作品必须遵守 GPL-3.0 的 copyleft 要求，请自行评估合规边界。
+APK 内置的 `libv2ray.so` 来自 **AndroidLibXrayLite（GPL-3.0）**，其底层 Xray-core 为 MPL-2.0；`geoip.dat` / `geosite.dat` 为上游规则数据。因此**分发包含这些组件的 APK 时需遵守 GPL-3.0**（提供对应源码与许可声明），详见 [NOTICE](NOTICE) 与 [docs/V2RAY_CORE.md](docs/V2RAY_CORE.md)。

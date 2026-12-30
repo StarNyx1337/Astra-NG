@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -20,10 +21,12 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.QrCode2
 import androidx.compose.material.icons.rounded.RadioButtonUnchecked
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -32,6 +35,10 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.rememberTopAppBarState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -41,15 +48,17 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import wrok.astra.vpn.data.ProfileType
 import wrok.astra.vpn.data.ProxyProfile
-import wrok.astra.vpn.ui.components.AstraCard
-import wrok.astra.vpn.ui.components.SectionLabel
-import wrok.astra.vpn.ui.theme.AstraPrimary
-import wrok.astra.vpn.ui.theme.AstraSuccess
+import wrok.astra.vpn.ui.components.KsuEmptyCard
+import wrok.astra.vpn.ui.components.KsuTopBar
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ProfilesScreen(
     profiles: List<ProxyProfile>,
@@ -57,7 +66,9 @@ fun ProfilesScreen(
     onSelect: (ProxyProfile) -> Unit,
     onDelete: (ProxyProfile) -> Unit,
     onImportLinks: (String) -> Int,
+    onScanQr: () -> Unit,
 ) {
+    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(rememberTopAppBarState())
     var query by remember { mutableStateOf("") }
     var showImport by remember { mutableStateOf(false) }
     var importText by remember { mutableStateOf("") }
@@ -65,19 +76,30 @@ fun ProfilesScreen(
 
     val filtered = remember(profiles, query) {
         if (query.isBlank()) profiles
-        else profiles.filter { it.name.contains(query, true) || it.address.contains(query, true) || it.type.label.contains(query, true) }
+        else profiles.filter {
+            it.name.contains(query, true) || it.address.contains(query, true) ||
+                it.type.label.contains(query, true)
+        }
     }
 
     Scaffold(
-        containerColor = Color.Transparent,
+        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
+        containerColor = MaterialTheme.colorScheme.background,
+        topBar = {
+            KsuTopBar(title = "节点", scrollBehavior = scrollBehavior) {
+                IconButton(onClick = onScanQr) {
+                    Icon(Icons.Rounded.QrCode2, contentDescription = "扫码订阅")
+                }
+            }
+        },
         floatingActionButton = {
-            ExtendedFloatingActionButton(
+            FloatingActionButton(
                 onClick = { showImport = true },
-                containerColor = AstraPrimary,
-                contentColor = Color(0xFF0B1224),
-                icon = { Icon(Icons.Rounded.Add, contentDescription = null) },
-                text = { Text("导入节点", fontWeight = FontWeight.Bold) },
-            )
+                containerColor = MaterialTheme.colorScheme.primaryContainer,
+                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+            ) {
+                Icon(Icons.Rounded.Add, contentDescription = "导入节点")
+            }
         },
     ) { padding ->
         Column(
@@ -86,74 +108,53 @@ fun ProfilesScreen(
                 .padding(padding)
                 .padding(horizontal = 16.dp),
         ) {
-            OutlinedTextField(
+            TextField(
                 value = query,
                 onValueChange = { query = it },
+                placeholder = { Text("搜索节点") },
                 leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
-                placeholder = { Text("搜索节点名称、协议或地址") },
                 singleLine = true,
-                shape = RoundedCornerShape(16.dp),
+                shape = RoundedCornerShape(28.dp),
+                colors = TextFieldDefaults.colors(
+                    focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    focusedIndicatorColor = Color.Transparent,
+                    unfocusedIndicatorColor = Color.Transparent,
+                    disabledIndicatorColor = Color.Transparent,
+                    cursorColor = MaterialTheme.colorScheme.primary,
+                ),
                 modifier = Modifier.fillMaxWidth(),
             )
-            Spacer(Modifier.height(8.dp))
             if (feedback != null) {
-                Text(feedback!!, color = AstraPrimary, fontSize = 12.sp)
-                Spacer(Modifier.height(6.dp))
+                Text(
+                    text = feedback!!,
+                    color = MaterialTheme.colorScheme.primary,
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.padding(top = 8.dp, start = 8.dp),
+                )
             }
-            SectionLabel("节点列表 (${filtered.size})")
-            LazyColumn(
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-                modifier = Modifier.fillMaxSize(),
-            ) {
-                items(filtered, key = { it.id }) { profile ->
-                    val selected = profile.id == selectedId
-                    AstraCard {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable { onSelect(profile) },
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(42.dp)
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .background(AstraPrimary.copy(alpha = 0.15f)),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Text(
-                                    profile.type.label.take(3),
-                                    fontSize = 10.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = AstraPrimary,
-                                )
-                            }
-                            Spacer(Modifier.width(12.dp))
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(profile.name, fontWeight = FontWeight.SemiBold, maxLines = 1)
-                                Text(
-                                    "${profile.address}:${profile.port}",
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    fontSize = 12.sp,
-                                    maxLines = 1,
-                                )
-                            }
-                            Icon(
-                                if (selected) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked,
-                                contentDescription = null,
-                                tint = if (selected) AstraSuccess else MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                            IconButton(onClick = { onDelete(profile) }) {
-                                Icon(
-                                    Icons.Rounded.Delete,
-                                    contentDescription = "Delete",
-                                    tint = MaterialTheme.colorScheme.error,
-                                )
-                            }
-                        }
+            Spacer(Modifier.height(10.dp))
+            if (filtered.isEmpty()) {
+                KsuEmptyCard(
+                    if (profiles.isEmpty()) "还没有节点。点击右下角导入，或从顶栏扫码添加订阅。"
+                    else "没有匹配的节点。",
+                )
+            } else {
+                LazyColumn(
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                    modifier = Modifier.weight(1f),
+                ) {
+                    items(filtered, key = { it.id }) { profile ->
+                        ProfileCard(
+                            profile = profile,
+                            selected = profile.id == selectedId,
+                            onSelect = { onSelect(profile) },
+                            onDelete = { onDelete(profile) },
+                        )
                     }
+                    item { Spacer(Modifier.height(88.dp)) }
                 }
-                item { Spacer(Modifier.height(80.dp)) }
             }
         }
     }
@@ -166,7 +167,7 @@ fun ProfilesScreen(
                 Column {
                     Text(
                         "粘贴 vmess://、vless://、trojan://、ss://、socks:// 链接，每行一个。",
-                        fontSize = 12.sp,
+                        style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Spacer(Modifier.height(10.dp))
@@ -191,4 +192,83 @@ fun ProfilesScreen(
             dismissButton = { TextButton(onClick = { showImport = false }) { Text("取消") } },
         )
     }
+}
+
+@Composable
+private fun ProfileCard(
+    profile: ProxyProfile,
+    selected: Boolean,
+    onSelect: () -> Unit,
+    onDelete: () -> Unit,
+) {
+    val shape = RoundedCornerShape(16.dp)
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .clickable(onClick = onSelect),
+        shape = shape,
+        color = MaterialTheme.colorScheme.surfaceBright,
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 60.dp)
+                .padding(start = 16.dp, end = 4.dp, top = 10.dp, bottom = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(MaterialTheme.colorScheme.primaryContainer),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = protocolBadge(profile.type),
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                )
+            }
+            Spacer(Modifier.width(14.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = profile.name,
+                    style = MaterialTheme.typography.bodyLarge,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = "${profile.address}:${profile.port}",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Icon(
+                imageVector = if (selected) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked,
+                contentDescription = null,
+                tint = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
+                modifier = Modifier.size(22.dp),
+            )
+            IconButton(onClick = onDelete) {
+                Icon(
+                    Icons.Rounded.Delete,
+                    contentDescription = "删除",
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+    }
+}
+
+private fun protocolBadge(type: ProfileType): String = when (type) {
+    ProfileType.VMESS -> "VM"
+    ProfileType.VLESS -> "VL"
+    ProfileType.TROJAN -> "TR"
+    ProfileType.SHADOWSOCKS -> "SS"
+    ProfileType.SOCKS -> "SO"
+    ProfileType.HTTP -> "HT"
 }

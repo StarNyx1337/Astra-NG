@@ -54,7 +54,7 @@ data class ProxySettings(
     val transparentProxy: Boolean = true,
     val tunMtu: Int = 1500,
     val tunIpv4Address: String = "10.23.0.2",
-    val tunIpv4Prefix: Int = 32,
+    val tunIpv4Prefix: Int = 30,
     val ipv6: Boolean = false,
     val tunIpv6Address: String = "fdfe:dcba:9876::2",
     val tunIpv6Prefix: Int = 126,
@@ -473,41 +473,60 @@ object ConfigBuilder {
                 .map { it.lowercase() }
                 .ifEmpty { listOf("http", "tls") }
                 .toJsonArray())
-        val tunInbound = JSONObject()
-            .put("tag", "tun-in")
-            .put("protocol", "dokodemo-door")
-            .put("listen", "127.0.0.1")
-            .put("port", 0)
-            .put("networks", org.json.JSONArray().put("tcp").put("udp"))
-            .put("settings", JSONObject().put("followRedirect", true))
-            .put("sniffing", sniffing)
         val inbounds = org.json.JSONArray()
-            .put(tunInbound)
-            .put(
+        if (settings.transparentProxy) {
+            // Xray-core 的 TUN inbound：fd 由 V2RayBridge.start 通过 xray.tun.fd 注入
+            inbounds.put(
                 JSONObject()
-                    .put("tag", "socks-in")
-                    .put("protocol", "socks")
-                    .put("listen", "127.0.0.1")
-                    .put("port", settings.socksPort.coerceIn(1024, 65535))
-                    .put("settings", JSONObject().put("auth", "noauth").put("udp", true))
+                    .put("tag", "tun")
+                    .put("protocol", "tun")
+                    .put(
+                        "settings",
+                        JSONObject()
+                            .put("name", "xray0")
+                            .put("MTU", settings.tunMtu.coerceIn(576, 1500))
+                            .put("userLevel", 8),
+                    )
                     .put("sniffing", sniffing),
             )
-            .put(
-                JSONObject()
-                    .put("tag", "http-in")
-                    .put("protocol", "http")
-                    .put("listen", "127.0.0.1")
-                    .put("port", settings.httpPort.coerceIn(1024, 65535))
-                    .put("sniffing", sniffing),
-            )
+        }
+        inbounds.put(
+            JSONObject()
+                .put("tag", "socks")
+                .put("protocol", "socks")
+                .put("listen", "127.0.0.1")
+                .put("port", settings.socksPort.coerceIn(1024, 65535))
+                .put("settings", JSONObject().put("auth", "noauth").put("udp", true).put("userLevel", 8))
+                .put("sniffing", sniffing),
+        )
+        inbounds.put(
+            JSONObject()
+                .put("tag", "http")
+                .put("protocol", "http")
+                .put("listen", "127.0.0.1")
+                .put("port", settings.httpPort.coerceIn(1024, 65535))
+                .put("sniffing", sniffing),
+        )
         root.put("inbounds", inbounds)
 
         val outbound = buildOutbound(profile, settings)
-        root.put("outbound", outbound)
         root.put("outbounds", org.json.JSONArray()
             .put(outbound)
-            .put(JSONObject().put("tag", "direct").put("protocol", "freedom"))
-            .put(JSONObject().put("tag", "block").put("protocol", "blackhole")))
+            .put(
+                JSONObject()
+                    .put("tag", "direct")
+                    .put("protocol", "freedom")
+                    .put(
+                        "streamSettings",
+                        JSONObject().put("sockopt", JSONObject().put("domainStrategy", "UseIP")),
+                    ),
+            )
+            .put(
+                JSONObject()
+                    .put("tag", "block")
+                    .put("protocol", "blackhole")
+                    .put("settings", JSONObject().put("response", JSONObject().put("type", "http"))),
+            ))
 
         val rules = org.json.JSONArray()
         if (settings.blockAds) {
@@ -549,11 +568,31 @@ object ConfigBuilder {
             .put("domainStrategy", "IPIfNonMatch")
             .put("rules", rules))
 
-        root.put("policy", JSONObject()
-            .put("system", JSONObject().put("statsInboundUplink", true).put("statsInboundDownlink", true)))
+        root.put(
+            "policy",
+            JSONObject()
+                .put(
+                    "levels",
+                    JSONObject().put(
+                        "8",
+                        JSONObject()
+                            .put("handshake", 4)
+                            .put("connIdle", 300)
+                            .put("uplinkOnly", 1)
+                            .put("downlinkOnly", 1),
+                    ),
+                )
+                .put(
+                    "system",
+                    JSONObject()
+                        .put("statsOutboundUplink", true)
+                        .put("statsOutboundDownlink", true),
+                ),
+        )
 
         return root.toString(2)
     }
+
 
     /** 自定义路由：每行 direct:域名 / block:域名 / proxy:域名，也支持 CIDR / IP */
     private fun appendCustomRouting(rules: org.json.JSONArray, text: String) {
@@ -606,11 +645,17 @@ object ConfigBuilder {
         }.toMap()
     }
 
+    private fun decodePartValue(value: String): String = runCatching {
+        URLDecoder.decode(value, "UTF-8")
+    }.getOrDefault(value)
+
     private fun userInfoOf(raw: String): Pair<String, String> {
-        val rest = raw.substringAfter("://").substringBefore('/').substringBefore('#')
-        val user = rest.substringBeforeLast('@').let { if (it == rest) "" else it }
-        val pass = rest.substringAfterLast(':')
-        return user to pass
+        val authority = raw.substringAfter("://").substringBefore('/').substringBefore('#')
+        if (!authority.contains('@')) return "" to ""
+        val info = authority.substringBeforeLast('@')
+        val user = info.substringBefore(':')
+        val pass = if (info.contains(':')) info.substringAfter(':') else ""
+        return decodePartValue(user) to decodePartValue(pass)
     }
 
     private fun streamSettings(query: Map<String, String>, vmess: JSONObject? = null): JSONObject {
@@ -661,54 +706,50 @@ object ConfigBuilder {
         val json = JSONObject(runCatching {
             String(Base64.decode(profile.raw.removePrefix("vmess://"), Base64.NO_WRAP or Base64.URL_SAFE), Charsets.UTF_8)
         }.getOrDefault("{}"))
-        val user = JSONObject()
-            .put("id", json.optString("id"))
-            .put("alterId", json.optInt("aid", 0))
-            .put("security", json.optString("scy").ifBlank { "auto" })
-        val vnext = org.json.JSONArray().put(JSONObject()
+        // 新版 Xray 已移除 vnext 嵌套结构，出站字段直接平铺在 settings
+        val settings = JSONObject()
             .put("address", profile.address)
             .put("port", profile.port)
-            .put("users", org.json.JSONArray().put(user)))
-        val sockopt = JSONObject()
-        if (json.optBoolean("tcpMptcp", false)) sockopt.put("tcpMptcp", true)
+            .put("id", json.optString("id"))
+            .put("security", json.optString("scy").ifBlank { "auto" })
         return JSONObject()
             .put("tag", tag)
             .put("protocol", "vmess")
-            .put("settings", JSONObject().put("vnext", vnext).put("sockopt", sockopt))
+            .put("settings", settings)
             .put("streamSettings", streamSettings(emptyMap(), json))
     }
 
     private fun buildVless(profile: ProxyProfile, tag: String): JSONObject {
         val query = queryOf(profile.raw)
-        val uuid = profile.raw.substringAfter("://").substringBefore('@')
-        val vnext = org.json.JSONArray().put(JSONObject()
+        val uuid = decodePartValue(profile.raw.substringAfter("://").substringBefore('@'))
+        val settings = JSONObject()
             .put("address", profile.address)
             .put("port", profile.port)
-            .put("users", org.json.JSONArray().put(JSONObject()
-                .put("id", uuid)
-                .put("encryption", query["encryption"] ?: "none")
-                .put("flow", query["flow"] ?: ""))))
+            .put("id", uuid)
+            .put("encryption", query["encryption"] ?: "none")
+            .put("flow", query["flow"] ?: "")
         return JSONObject()
             .put("tag", tag)
             .put("protocol", "vless")
-            .put("settings", JSONObject().put("vnext", vnext))
+            .put("settings", settings)
             .put("streamSettings", streamSettings(query))
     }
 
     private fun buildTrojan(profile: ProxyProfile, tag: String): JSONObject {
-        val query = queryOf(profile.raw)
-        val password = profile.raw.substringAfter("://").substringBefore('@')
-        val servers = org.json.JSONArray().put(JSONObject()
+        val rawQuery = queryOf(profile.raw)
+        val security = rawQuery["security"]?.lowercase()
+        // Trojan 强制走 TLS：未显式指定 security 或指定 none 时回退为 tls
+        val query = if (security.isNullOrBlank() || security == "none") rawQuery + ("security" to "tls") else rawQuery
+        val password = decodePartValue(profile.raw.substringAfter("://").substringBefore('@'))
+        val settings = JSONObject()
             .put("address", profile.address)
             .put("port", profile.port)
             .put("password", password)
-            .put("level", 0))
         val stream = streamSettings(query)
-        if (!stream.has("security")) stream.put("security", "tls")
         return JSONObject()
             .put("tag", tag)
             .put("protocol", "trojan")
-            .put("settings", JSONObject().put("servers", servers))
+            .put("settings", settings)
             .put("streamSettings", stream)
     }
 
@@ -721,27 +762,28 @@ object ConfigBuilder {
         }.getOrDefault(rest)
         val method = decoded.substringBefore(':')
         val password = decoded.substringAfter(':').substringBefore('@')
-        val servers = org.json.JSONArray().put(JSONObject()
+        val settings = JSONObject()
             .put("address", profile.address)
             .put("port", profile.port)
             .put("method", method)
-            .put("password", password))
+            .put("password", password)
         return JSONObject()
             .put("tag", tag)
             .put("protocol", "shadowsocks")
-            .put("settings", JSONObject().put("servers", servers))
+            .put("settings", settings)
     }
 
     private fun buildSimple(profile: ProxyProfile, tag: String): JSONObject {
         val (user, pass) = userInfoOf(profile.raw)
-        val servers = org.json.JSONArray().put(JSONObject()
+        val settings = JSONObject()
             .put("address", profile.address)
             .put("port", profile.port)
-            .put("users", org.json.JSONArray().put(JSONObject().put("user", user).put("pass", pass))))
+            .put("user", user)
+            .put("pass", pass)
         return JSONObject()
             .put("tag", tag)
             .put("protocol", if (profile.type == ProfileType.SOCKS) "socks" else "http")
-            .put("settings", JSONObject().put("servers", servers))
+            .put("settings", settings)
     }
 
     private fun List<String>.toJsonArray(): org.json.JSONArray {
