@@ -1,36 +1,45 @@
-# 集成 V2Ray 原生核心
+# 内置原生核心 libv2ray.so
 
-AstraNG 只声明 JNI 契约，不随仓库分发任何预编译的 `libv2ray.so` / `libv2ray.aar`。
+AstraNG 已内置可用的 V2Ray / Xray 核心，无需手动集成，安装后即可建立 TUN 隧道并连接节点。
 
-## 1. JNI 契约
+## 1. 文件组成
 
-类：`wrok.astra.vpn.core.V2RayBridge`
+| 路径 | 说明 |
+| --- | --- |
+| `app/src/main/jniLibs/arm64-v8a/libv2ray.so` | Xray-core 26.12.22 + TUN 栈 + gomobile JNI（64 位设备） |
+| `app/src/main/jniLibs/armeabi-v7a/libv2ray.so` | 同上（32 位设备） |
+| `app/src/main/java/libv2ray/*.java` | gomobile 生成的 `Libv2ray`、`CoreController`、`CoreCallbackHandler`、`ProcessFinder` 绑定 |
+| `app/src/main/java/go/*.java` | gomobile 运行时（`Seq`、`Universe`、`error`），`Seq` 中加载库名改为 `System.loadLibrary("v2ray")` |
+| `app/src/main/assets/geoip.dat` | GeoIP 规则库（`geoip:cn`、`geoip:private` 等） |
+| `app/src/main/assets/geosite.dat` | GeoSite 规则库（`geosite:cn`、`geosite:category-ads-all` 等） |
 
-```c
-JNIEXPORT void JNICALL
-Java_com_astrang_app_core_V2RayBridge_startV2Ray(JNIEnv *env, jclass clazz,
-    jstring jsonConfig, jint fd, jstring sockPath);
+以上二进制与规则数据来自 [2dust/AndroidLibXrayLite](https://github.com/2dust/AndroidLibXrayLite) v26.12.22（`libv2ray.aar`），其底层为 [XTLS/Xray-core](https://github.com/XTLS/Xray-core)（MPL-2.0），AndroidLibXrayLite 本身以 GPL-3.0 发布。
 
-JNIEXPORT void JNICALL
-Java_com_astrang_app_core_V2RayBridge_stopV2Ray(JNIEnv *env, jclass clazz);
+## 2. 启动流程
 
-JNIEXPORT jlongArray JNICALL
-Java_com_astrang_app_core_V2RayBridge_queryStats(JNIEnv *env, jclass clazz, jstring tag);
-```
+1. `AstraApplication` → `AstraController.init` → `V2RayBridge.isCoreAvailable()`：加载 `libv2ray.so` 并调用 `Libv2ray.checkVersionX()` 验证核心可用。
+2. `V2RayBridge.init(context)`：后台线程把 `geoip.dat` / `geosite.dat` 从 APK assets 拷贝到 `files/core-assets/`，再调用
+   `Seq.setContext(app)` 与 `Libv2ray.initCoreEnv(assetsDir, "astra-ng-xudp-key")`。
+3. 用户点击连接 → `AstraVpnService` 用 `VpnService.Builder` 建立 TUN，拿到 `ParcelFileDescriptor` 后交给 `AstraController.onCoreStarted(fd)`。
+4. `V2RayBridge.start(config, fd)`：创建 `CoreController` 并调用 `startLoop(configJson, fd)`。Go 侧把 `fd` 写入环境变量 `xray.tun.fd`，Xray 的 `protocol: "tun"` 入站直接接管该 TUN。
+5. 断开连接 → `V2RayBridge.stop()` → `CoreController.stopLoop()`。
+6. 流量统计：配置中开启 `policy.system.statsOutboundUplink / statsOutboundDownlink`，每 2 秒读取 `CoreController.queryAllOutboundTrafficStats()`，解析 `proxy,uplink,N;proxy,downlink,M;` 得到实时速率/累计值。
 
-- `startV2Ray` 在独立线程中启动 v2ray-core，并将 Android `VpnService.Builder.establish()` 返回的 TUN 文件描述符 `fd` 接入 tun2socks / gVisor 栈；该 fd 的所有权会转移给 native 层。
-- `stopV2Ray` 关闭核心实例并释放 TUN。
-- `queryStats` 返回 `[uplinkBytes, downlinkBytes]` 累计值，对应配置中的 `policy.system.statsInboundUplink / statsInboundDownlink` 与 `inboundTag = "tun-in"`。
+## 3. 配置格式
 
-## 2. 获取核心
+`ConfigBuilder.build(profile, settings)` 生成新版 Xray（26.x）配置：
 
-方式 A：从 [2dust/v2rayNG](https://github.com/2dust/v2rayNG) 的 Release 获取 `libv2ray.aar`，放入 `app/libs/`，并取消 `app/build.gradle.kts` 中 `implementation(files("libs/libv2ray.aar"))` 的注释；必要时调整 JNI 函数名或增加适配层（V2rayNG 的 JNI 包名不同）。
+- **入站**：`protocol: "tun"`（`settings.name = xray0`、`settings.MTU = tunMtu`，并带 `sniffing`）；本地 `socks`（默认 10808）与 `http`（默认 10809）入站，均带 `sniffing.destOverride = [http, tls]`。
+- **出站**：新版扁平 `settings`（`address` / `port` / `id` 等直接放在 `settings` 下，不再使用 `vnext` / `servers` 嵌套），支持 VLESS（含 Reality、XTLS Vision flow）、VMess、Trojan、Shadowsocks、SOCKS、HTTP；`direct`（freedom + `domainStrategy: UseIP`）与 `block`（blackhole）固定存在。
+- **路由**：`geosite:category-ads-all → block`、`geoip:private → direct`、`geosite:cn` / `geoip:cn → direct` 以及用户自定义规则（`direct:` / `block:` / `proxy:` 前缀）。
+- **DNS**：`servers` + 可选 `queryStrategy`（`UseIP` / `UseIPv4v6Only`）。
 
-方式 B：使用 [v2ray-core](https://github.com/v2fly/v2ray-core)（MPL-2.0）配合 Go `mobile`/`gomobile` 或 cgo 自行编译 `libv2ray.so`，按上述签名导出 JNI 符号并放入 `app/src/main/jniLibs/{armeabi-v7a,arm64-v8a,x86,x86_64}/`。
+已使用官方 `Xray 26.12.22` Linux 版对六种协议生成结果执行 `xray run -test`，全部返回 `Configuration OK`。
 
-## 3. 许可证注意
+## 4. 许可证注意
 
-- v2ray-core：MPL-2.0
-- v2rayNG 的 libv2ray 封装：GPL-3.0
+- Xray-core：MPL-2.0
+- AndroidLibXrayLite 及其 `libv2ray.so` 封装：GPL-3.0
+- 规则数据：对应上游数据仓库许可
 
-将 GPL-3.0 产物与本应用一起分发时，整体作品需按 GPL-3.0 授权并开放对应源码；这与本项目自身的 MIT + NoClaude 条款存在冲突，请在上架或发布前完成合规评估。
+将 GPL-3.0 产物与 AstraNG 一起分发时，包含这些组件的整体 APK 需按 GPL-3.0 提供对应源码；AstraNG 自身编写的 Kotlin/Java 代码仍可按 MIT + NoClaude 获取。详见仓库根目录 `NOTICE`。
