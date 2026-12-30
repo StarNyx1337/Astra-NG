@@ -239,6 +239,5 @@ private fun LinearProgressIndicatorCompat() {
         modifier = Modifier
             .fillMaxWidth()
             .padding(top = 12.dp),
-        strokeWidth = 3.dp,
     )
 }

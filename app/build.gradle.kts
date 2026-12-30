@@ -10,9 +10,8 @@ android {
 
     defaultConfig {
         applicationId = "com.astrang.app"
-        // 按需求声明 minSdk 8；V2Ray 原生核心与 Compose UI 实际运行需 Android 5.0 (API 21)+，
-        // 由 BootstrapActivity 在低版本设备上给出兼容提示。详见 README。
-        minSdk = 8
+        // 按最终要求使用 minSdk 21（Android 5.0），与 V2Ray 原生核心及 Compose 的最低运行要求一致
+        minSdk = 21
         targetSdk = 35
         versionCode = 1
         versionName = "1.0.0"

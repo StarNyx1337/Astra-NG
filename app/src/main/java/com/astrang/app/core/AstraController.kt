@@ -111,7 +111,7 @@ object AstraController {
             return
         }
         val config = ConfigBuilder.build(profile, settings)
-        val rawFd = runCatching { fd.detachFd() }.getOrElse { return reportError(it.message) }
+        val rawFd = runCatching { fd.detachFd() }.getOrElse { return reportError(it.message ?: "无法获取 TUN 文件描述符") }
         try {
             fd.close()
         } catch (_: Exception) {
@@ -128,7 +128,7 @@ object AstraController {
                     )
                     startStatsLoop()
                 }
-                .onFailure { reportError("启动核心失败：${it.message}") }
+                .onFailure { reportError("启动核心失败：${it.message ?: "未知错误"}") }
         }
     }
 

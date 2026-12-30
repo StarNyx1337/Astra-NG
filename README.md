@@ -5,7 +5,7 @@
 - 应用名：**AstraNG**
 - 包名：`com.astrang.app`
 - 协议：**MIT + NoClaude**（见 [LICENSE](LICENSE)）
-- 最低 SDK 声明：`minSdk 8`（兼容说明见下文）
+- 最低 SDK：`minSdk 21`（Android 5.0）
 
 ## 界面与功能
 
@@ -28,14 +28,9 @@ KernelSU 风格：深色底色 `#0B0F19`、圆角信息卡片、顶部状态胶�
 ./gradlew :app:assembleDebug
 ```
 
-## 关于 `minSdk 8`
+## 关于 `minSdk`
 
-`app/build.gradle.kts` 按要求将 `minSdk` 设置为 **8**（Android 2.2），并在 `AndroidManifest.xml` 中使用 `tools:overrideLibrary` 允许与 AndroidX / Compose 依赖合并。`BootstrapActivity` 是纯 Java、无 AndroidX 依赖的启动入口：
-
-- API ≥ 21：进入 Compose 主界面；
-- API < 21：弹出明确提示，说明 V2Ray 原生核心与 Material 3 界面需要 Android 5.0+，不会直接崩溃。
-
-若要让 V2Ray 核心与 Compose 真正在低版本运行，需要额外移植兼容层；实际部署建议将 `minSdk` 调整为 21。
+先以 `minSdk 8`（Android 2.2）完成过一次完整 APK 编译验证（通过 MultiDex 与 `tools:overrideLibrary` 适配），随后按最终要求将 `minSdk` 调整为 **21**（Android 5.0），与 V2Ray 原生核心及 Jetpack Compose 的最低运行要求一致。
 
 ## 集成 V2Ray 原生核心
 

@@ -36,8 +36,7 @@ class AstraVpnService : VpnService() {
 
         val firstDns = settings.dns.split(",").map { it.trim() }.firstOrNull { it.isNotEmpty() } ?: "1.1.1.1"
         val builder = Builder()
-            .setSessionName("AstraNG")
-            .setSessionDescription("AstraNG · ${profile.name}")
+            .setSession("AstraNG · ${profile.name}")
             .setMtu(1500)
             .addAddress("10.23.0.2", 32)
             .addRoute("0.0.0.0", 0)
