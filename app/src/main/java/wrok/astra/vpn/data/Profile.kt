@@ -4,6 +4,7 @@ import android.util.Base64
 import org.json.JSONObject
 import java.io.UnsupportedEncodingException
 import java.net.URLDecoder
+import java.net.URLEncoder
 import java.util.UUID
 
 enum class ProfileType(val label: String) {
@@ -141,21 +142,275 @@ object ProfileParser {
     }
 }
 
+/**
+ * 订阅解析器：自动识别 V2rayNG 订阅（Base64 / 明文分享链接）与 Clash YAML 订阅
+ * （proxies 列表，含 Clash.Meta 的 reality-opts / ws-opts 等字段），支持原文与 Base64 编码。
+ */
 object SubscriptionParser {
 
     fun parse(content: String): List<ProxyProfile> {
         val trimmed = content.trim()
-        val text = if (trimmed.lines().any { it.contains("://") } && !trimmed.contains("==")) {
-            trimmed
-        } else {
-            runCatching {
-                String(Base64.decode(trimmed.replace(" ", ""), Base64.NO_WRAP), Charsets.UTF_8)
-            }.getOrDefault(trimmed)
+        if (trimmed.isEmpty()) return emptyList()
+        val candidates = LinkedHashSet<String>()
+        candidates.add(trimmed)
+        decodeBase64Loose(trimmed)?.let { decoded ->
+            if (decoded != trimmed && decoded.isNotBlank()) candidates.add(decoded)
         }
-        return text.lineSequence()
-            .map { it.trim() }
-            .mapNotNull { ProfileParser.parse(it) }
-            .toList()
+        for (text in candidates) {
+            val clash = parseClash(text)
+            if (clash.isNotEmpty()) return clash
+            val v2ray = parseV2rayNg(text)
+            if (v2ray.isNotEmpty()) return v2ray
+        }
+        return emptyList()
+    }
+
+    private fun decodeBase64Loose(input: String): String? {
+        val clean = input.replace(Regex("\\s+"), "")
+        if (clean.length < 12) return null
+        val padded = clean + "=".repeat((4 - clean.length % 4) % 4)
+        val flagOrders = if (clean.contains('-') || clean.contains('_')) {
+            listOf(Base64.URL_SAFE or Base64.NO_WRAP, Base64.NO_WRAP)
+        } else {
+            listOf(Base64.NO_WRAP, Base64.URL_SAFE or Base64.NO_WRAP)
+        }
+        for (flags in flagOrders) {
+            val decoded = runCatching { String(Base64.decode(padded, flags), Charsets.UTF_8) }.getOrNull()
+                ?: continue
+            val printable = decoded.count { it == '\n' || it == '\r' || it == '\t' || it >= ' ' }
+            if (decoded.isNotBlank() && printable.toDouble() / decoded.length > 0.9) return decoded
+        }
+        return null
+    }
+
+    private fun parseV2rayNg(text: String): List<ProxyProfile> {
+        val out = mutableListOf<ProxyProfile>()
+        for (line in text.lineSequence()) {
+            val s = line.trim()
+            if (s.isEmpty() || s.startsWith("#") || s.startsWith("//")) continue
+            val tokens = s.split(Regex("\\s+"))
+            val items = if (tokens.count { it.contains("://") } > 1) tokens else listOf(s)
+            for (item in items) {
+                ProfileParser.parse(item.trim())?.let { out.add(it) }
+            }
+        }
+        return out
+    }
+
+    private fun looksLikeClash(text: String): Boolean {
+        val hasYamlKeys = text.lineSequence().any { line ->
+            val s = line.trimStart()
+            s.startsWith("proxies:") || s.startsWith("proxy-groups:") || s.startsWith("rules:")
+        }
+        val hasShareLinks = text.lineSequence().any { line ->
+            val s = line.trim()
+            s.startsWith("vmess://") || s.startsWith("vless://") || s.startsWith("trojan://")
+        }
+        return hasYamlKeys && !hasShareLinks
+    }
+
+    private fun indentOf(line: String): Int = line.length - line.trimStart(' ', '\t').length
+
+    private fun splitKeyValue(line: String): Pair<String, String>? {
+        val s = line.trim()
+        val commentIdx = s.indexOf(" #")
+        val body = if (commentIdx >= 0) s.substring(0, commentIdx) else s
+        val idx = body.indexOf(':')
+        if (idx <= 0) return null
+        val key = body.substring(0, idx).trim()
+        val value = body.substring(idx + 1).trim().trim('"', '\'')
+        return if (key.isEmpty()) null else key to value
+    }
+
+    private fun parseFlowMap(flow: String): Map<String, String> {
+        val body = flow.trim().trim('{', '}')
+        val parts = mutableListOf<String>()
+        var depth = 0
+        var start = 0
+        for (idx in body.indices) {
+            when (body[idx]) {
+                '{' -> depth++
+                '}' -> if (depth > 0) depth--
+                ',' -> if (depth == 0) {
+                    parts.add(body.substring(start, idx))
+                    start = idx + 1
+                }
+            }
+        }
+        parts.add(body.substring(start))
+        val out = LinkedHashMap<String, String>()
+        for (part in parts) {
+            val kv = splitKeyValue(part.trim().trim('{', '}')) ?: continue
+            out[kv.first] = kv.second
+            if (kv.second.startsWith("{")) {
+                parseFlowMap(kv.second).forEach { (k, v) ->
+                    when (k.lowercase()) {
+                        "public-key" -> out["@public-key"] = v
+                        "short-id" -> out["@short-id"] = v
+                        "path" -> out["@path"] = v
+                        "host" -> out["@host"] = v
+                        "servername" -> out["@servername"] = v
+                    }
+                }
+            }
+        }
+        return out
+    }
+
+    private fun parseClash(text: String): List<ProxyProfile> {
+        if (!looksLikeClash(text)) return emptyList()
+        val lines = text.lines()
+        val start = lines.indexOfFirst { it.trimStart().startsWith("proxies:") }
+        if (start < 0) return emptyList()
+        val proxiesIndent = indentOf(lines[start])
+        val out = mutableListOf<ProxyProfile>()
+        var fields: LinkedHashMap<String, String>? = null
+        var itemIndent = -1
+        var fieldIndent = -1
+
+        fun flush() {
+            fields?.let { clashToProfile(it) }?.let { out.add(it) }
+            fields = null
+        }
+
+        var i = start + 1
+        while (i < lines.size) {
+            val raw = lines[i++]
+            val trimmed = raw.trim()
+            if (trimmed.isEmpty() || trimmed.startsWith("#")) continue
+            val indent = indentOf(raw)
+            if (indent <= proxiesIndent && !trimmed.startsWith("- ")) break
+
+            if (trimmed.startsWith("- ")) {
+                flush()
+                val map = LinkedHashMap<String, String>()
+                fields = map
+                itemIndent = indent
+                fieldIndent = indent + 2
+                val rest = trimmed.removePrefix("- ").trim()
+                if (rest.startsWith("{")) {
+                    var flow = rest
+                    while (!flow.contains('}') && i < lines.size) flow += " " + lines[i++].trim()
+                    parseFlowMap(flow).forEach { (k, v) -> map[k] = v }
+                    flush()
+                } else {
+                    splitKeyValue(rest)?.let { (k, v) -> map[k] = v }
+                }
+                continue
+            }
+            val map = fields ?: continue
+            val kv = splitKeyValue(trimmed) ?: continue
+            if (indent == fieldIndent || indent == itemIndent) {
+                map[kv.first] = kv.second
+            } else if (indent > fieldIndent) {
+                // 只提取嵌套块中的传输参数，避免嵌套 type 等字段覆盖代理协议
+                when (kv.first.lowercase()) {
+                    "path" -> map["@path"] = kv.second
+                    "host" -> map["@host"] = kv.second
+                    "public-key" -> map["@public-key"] = kv.second
+                    "short-id" -> map["@short-id"] = kv.second
+                    "servername" -> map["@servername"] = kv.second
+                }
+            }
+        }
+        flush()
+        return out
+    }
+
+    private fun enc(value: String): String =
+        URLEncoder.encode(value, "UTF-8").replace("+", "%20")
+
+    private fun b64(value: String, flags: Int = Base64.NO_WRAP): String =
+        Base64.encodeToString(value.toByteArray(Charsets.UTF_8), flags)
+
+    private fun clashToProfile(m: Map<String, String>): ProxyProfile? {
+        val type = (m["type"] ?: "").lowercase()
+        val name = m["name"] ?: "Clash $type"
+        val server = m["server"] ?: return null
+        val port = (m["port"] ?: "443").toIntOrNull() ?: 443
+        val tlsRaw = (m["tls"] ?: "").lowercase()
+        val tls = tlsRaw == "true" || tlsRaw == "tls" || tlsRaw == "reality"
+        val isReality = tlsRaw == "reality" || m.containsKey("reality-opts") || m.containsKey("@public-key")
+        val network = (m["network"] ?: "tcp").lowercase()
+        val sni = m["servername"] ?: m["sni"] ?: m["@servername"] ?: ""
+        val path = m["@path"] ?: m["path"] ?: ""
+        val host = m["@host"] ?: m["host"] ?: ""
+
+        val raw = when (type) {
+            "vmess" -> {
+                val json = JSONObject()
+                    .put("v", "2")
+                    .put("ps", name)
+                    .put("add", server)
+                    .put("port", port)
+                    .put("id", m["uuid"] ?: "")
+                    .put("aid", (m["alterId"] ?: m["aid"] ?: "0").toIntOrNull() ?: 0)
+                    .put("scy", m["cipher"] ?: m["scy"] ?: "auto")
+                    .put("net", network)
+                    .put("tls", if (tls) "tls" else "none")
+                    .put("sni", sni)
+                    .put("host", host)
+                    .put("path", path)
+                if (!m["alpn"].isNullOrBlank()) json.put("alpn", m["alpn"])
+                "vmess://" + b64(json.toString())
+            }
+            "vless" -> {
+                val uuid = m["uuid"] ?: return null
+                val q = mutableListOf("encryption=none", "type=$network")
+                when {
+                    isReality -> q.add("security=reality")
+                    tls -> q.add("security=tls")
+                    else -> q.add("security=none")
+                }
+                if (sni.isNotEmpty()) q.add("sni=${enc(sni)}")
+                if (path.isNotEmpty()) q.add("path=${enc(path)}")
+                if (host.isNotEmpty()) q.add("host=${enc(host)}")
+                if (!m["flow"].isNullOrBlank()) q.add("flow=${enc(m["flow"]!!)}")
+                val pk = m["@public-key"] ?: ""
+                val sid = m["@short-id"] ?: ""
+                if (pk.isNotEmpty()) q.add("pbk=${enc(pk)}")
+                if (sid.isNotEmpty()) q.add("sid=${enc(sid)}")
+                "vless://$uuid@$server:$port?${q.joinToString("&")}#${enc(name)}"
+            }
+            "trojan" -> {
+                val password = m["password"] ?: return null
+                val suffix = if (sni.isNotEmpty()) "?sni=${enc(sni)}" else ""
+                "trojan://${enc(password)}@$server:$port$suffix#${enc(name)}"
+            }
+            "ss", "shadowsocks" -> {
+                val method = m["cipher"] ?: m["method"] ?: "aes-256-gcm"
+                val password = m["password"] ?: return null
+                "ss://${b64("$method:$password")}@$server:$port#${enc(name)}"
+            }
+            "socks5", "socks" -> {
+                val user = m["username"] ?: ""
+                val pass = m["password"] ?: ""
+                val auth = if (user.isNotEmpty()) "${enc(user)}:${enc(pass)}@" else ""
+                "socks://$auth$server:$port#${enc(name)}"
+            }
+            "http" -> {
+                val user = m["username"] ?: ""
+                val pass = m["password"] ?: ""
+                val auth = if (user.isNotEmpty()) "${enc(user)}:${enc(pass)}@" else ""
+                "http://$auth$server:$port#${enc(name)}"
+            }
+            else -> return null
+        }
+        val profileType = when (type) {
+            "vmess" -> ProfileType.VMESS
+            "vless" -> ProfileType.VLESS
+            "trojan" -> ProfileType.TROJAN
+            "ss", "shadowsocks" -> ProfileType.SHADOWSOCKS
+            "socks5", "socks" -> ProfileType.SOCKS
+            else -> ProfileType.HTTP
+        }
+        return ProfileParser.parse(raw)?.copy(
+            name = name,
+            type = profileType,
+            address = server,
+            port = port,
+            raw = raw,
+        ) ?: ProxyProfile(name = name, type = profileType, address = server, port = port, raw = raw)
     }
 }
 

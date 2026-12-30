@@ -15,7 +15,7 @@ KernelSU 风格：深色底色 `#0B0F19`、圆角信息卡片、顶部状态胶�
 | --- | --- |
 | 概览 | 电源按钮连接/断开、上传/下载/时长统计、核心状态、透明代理/广告拦截/Sniffer/IPv6/分应用代理开关 |
 | 节点 | 导入 `vmess://`、`vless://`、`trojan://`、`ss://`、`socks://`、`http(s)://` 链接，搜索、选择、删除 |
-| 订阅 | 添加订阅地址、二维码扫码添加订阅、拉取并解析节点、按订阅分组管理、文本批量导入 |
+| 订阅 | 兼容 V2rayNG 与 Clash 订阅、二维码扫码添加订阅、拉取并解析节点、按订阅分组管理、文本批量导入 |
 | 设置 | 深色/浅色/跟随系统、Android 12+ 动态配色、DNS、开机自启、配置备份与恢复、开源协议说明 |
 
 其他能力：前台服务通知、Android 7.0+ 快速设置磁贴、开机自启广播receiver、VpnService TUN 隧道与 per-app 白名单/绕过。
@@ -31,6 +31,15 @@ KernelSU 风格：深色底色 `#0B0F19`、圆角信息卡片、顶部状态胶�
 ## 关于 `minSdk`
 
 先以 `minSdk 8`（Android 2.2）完成过一次完整 APK 编译验证（通过 MultiDex 与 `tools:overrideLibrary` 适配），随后按最终要求将 `minSdk` 调整为 **21**（Android 5.0），与 V2Ray 原生核心及 Jetpack Compose 的最低运行要求一致。
+
+## 订阅格式兼容
+
+`SubscriptionParser` 自动识别两种主流订阅格式，支持原文与 Base64（含 URL-safe）编码：
+
+- **V2rayNG**：Base64 编码或明文的 `vmess://`、`vless://`、`trojan://`、`ss://`、`socks://`、`http(s)://` 分享链接列表；
+- **Clash / Clash.Meta**：YAML 中的 `proxies` 列表（块风格与 `{...}` 行内风格），支持 `vmess`、`vless`（含 `reality-opts` / `flow`）、`trojan`、`ss` / `shadowsocks`、`socks5`、`http`，以及 `ws-opts`、`path`、`servername`、`sni` 等传输参数，转换为本应用的标准分享链接后由 `ConfigBuilder` 生成 v2ray-core 配置。
+
+添加订阅地址、扫码识别订阅链接、粘贴导入内容均走同一解析器。
 
 ## 二维码扫码添加订阅
 

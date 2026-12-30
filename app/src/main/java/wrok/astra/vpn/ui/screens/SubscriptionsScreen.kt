@@ -80,7 +80,7 @@ fun SubscriptionsScreen(
             item {
                 AstraCard {
                     Text(
-                        "还没有订阅。点击右上角「添加订阅」粘贴订阅地址，或在下方直接导入分享链接。",
+                        "还没有订阅。点击右上角「添加订阅」粘贴 V2rayNG 或 Clash 订阅地址，或在下方直接导入分享链接。",
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         fontSize = 13.sp,
                     )
@@ -125,13 +125,13 @@ fun SubscriptionsScreen(
                 SettingRow(
                     icon = Icons.Rounded.QrCode2,
                     title = "扫码添加订阅",
-                    subtitle = "扫描二维码识别订阅地址或节点分享链接",
+                    subtitle = "识别 V2rayNG / Clash 订阅地址或节点分享链接",
                     onClick = onScanQr,
                 )
                 SettingRow(
                     icon = Icons.Rounded.ContentPaste,
                     title = "从剪贴板 / 文本导入节点",
-                    subtitle = "支持 vmess / vless / trojan / ss / socks 链接",
+                    subtitle = "支持 V2rayNG 分享链接与 Clash YAML 订阅",
                     onClick = { showPaste = true },
                 )
                 if (qrStatus != null) {
@@ -163,10 +163,16 @@ fun SubscriptionsScreen(
                     OutlinedTextField(
                         value = urlInput,
                         onValueChange = { urlInput = it },
-                        label = { Text("订阅地址 (HTTPS)") },
+                        label = { Text("订阅地址 (V2rayNG / Clash)") },
                         singleLine = true,
                         shape = RoundedCornerShape(12.dp),
                         modifier = Modifier.fillMaxWidth(),
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        "自动识别 V2rayNG 与 Clash 订阅格式，支持 Base64 编码",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontSize = 12.sp,
                     )
                 }
             },
@@ -188,16 +194,24 @@ fun SubscriptionsScreen(
     if (showPaste) {
         AlertDialog(
             onDismissRequest = { showPaste = false },
-            title = { Text("导入分享链接") },
+            title = { Text("导入订阅内容") },
             text = {
-                OutlinedTextField(
-                    value = pasteInput,
-                    onValueChange = { pasteInput = it },
-                    minLines = 4,
-                    maxLines = 8,
-                    placeholder = { Text("每行一个分享链接") },
-                    modifier = Modifier.fillMaxWidth(),
-                )
+                Column {
+                    OutlinedTextField(
+                        value = pasteInput,
+                        onValueChange = { pasteInput = it },
+                        minLines = 4,
+                        maxLines = 8,
+                        placeholder = { Text("每行一个分享链接，或粘贴 Clash YAML / Base64 订阅") },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        "支持 V2rayNG 分享链接与 Clash YAML 订阅",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontSize = 12.sp,
+                    )
+                }
             },
             confirmButton = {
                 TextButton(onClick = {

@@ -37,7 +37,6 @@ import androidx.compose.ui.res.stringResource
 import wrok.astra.vpn.core.AstraController
 import wrok.astra.vpn.core.AstraLogger
 import wrok.astra.vpn.data.AstraRepository
-import wrok.astra.vpn.data.ProfileParser
 import wrok.astra.vpn.data.ProxySettings
 import wrok.astra.vpn.data.Subscription
 import wrok.astra.vpn.data.SubscriptionParser
@@ -83,10 +82,7 @@ private fun AstraApp() {
     }
 
     fun importLinks(text: String): Int {
-        val parsed = text.lines()
-            .map { it.trim() }
-            .filter { it.contains("://") }
-            .mapNotNull { ProfileParser.parse(it) }
+        val parsed = SubscriptionParser.parse(text)
         if (parsed.isNotEmpty()) {
             val existing = repo.loadProfiles()
             val known = existing.map { it.raw }.toSet()
