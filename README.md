@@ -3,7 +3,7 @@
 一款面向 Android 的代理客户端：以 **V2rayNG** 的节点/配置体系为基础，采用 **KernelSU 风格的深色 Material 3 卡片式界面**重新设计。
 
 - 应用名：**AstraNG**
-- 包名：`com.astrang.app`
+- 包名：`wrok.astra.vpn`
 - 协议：**MIT + NoClaude**（见 [LICENSE](LICENSE)）
 - 最低 SDK：`minSdk 21`（Android 5.0）
 
@@ -32,9 +32,15 @@ KernelSU 风格：深色底色 `#0B0F19`、圆角信息卡片、顶部状态胶�
 
 先以 `minSdk 8`（Android 2.2）完成过一次完整 APK 编译验证（通过 MultiDex 与 `tools:overrideLibrary` 适配），随后按最终要求将 `minSdk` 调整为 **21**（Android 5.0），与 V2Ray 原生核心及 Jetpack Compose 的最低运行要求一致。
 
+## 启动稳定性
+
+- `MainActivity` 直接作为 LAUNCHER 入口，移除了额外的中转 Activity 与 `values-v21` 主题分叉。
+- `AstraApplication` 注册全局未捕获异常处理器：任何初始化异常都会写入 logcat，并在独立进程 `:crash` 中显示堆栈诊断页，不会静默闪退。
+- `AstraTileService` 移除了监听回调中的自触发循环调用。
+
 ## 集成 V2Ray 原生核心
 
-本仓库定义了 JNI 边界 `com.astrang.app.core.V2RayBridge`，但**不内置** `libv2ray.so`，以免与上游许可证冲突。集成步骤见 [docs/V2RAY_CORE.md](docs/V2RAY_CORE.md)。未集成核心时应用可正常打开并管理节点，连接时会提示缺少核心库。
+本仓库定义了 JNI 边界 `wrok.astra.vpn.core.V2RayBridge`，但**不内置** `libv2ray.so`，以免与上游许可证冲突。集成步骤见 [docs/V2RAY_CORE.md](docs/V2RAY_CORE.md)。未集成核心时应用可正常打开并管理节点，连接时会提示缺少核心库。
 
 ## 应用图标
 

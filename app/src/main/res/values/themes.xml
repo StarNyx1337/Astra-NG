@@ -1,15 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- 基础样式不引用 API 21+ 系统主题，保证 minSdk 8 可通过资源链接 -->
-    <style name="Theme" />
-    <style name="Theme.AstraNG" parent="Theme">
+    <style name="Theme.AstraNG" parent="@android:style/Theme.Material.NoActionBar">
         <item name="android:windowNoTitle">true</item>
         <item name="android:windowBackground">@color/astra_bg</item>
         <item name="android:colorBackground">@color/astra_bg</item>
         <item name="android:textColorPrimary">@color/astra_on_surface</item>
-    </style>
-
-    <style name="Theme.AstraNG.Splash" parent="Theme.AstraNG">
-        <item name="android:windowBackground">@color/astra_bg</item>
+        <item name="android:statusBarColor">@color/astra_bg</item>
+        <item name="android:navigationBarColor">@color/astra_bg</item>
+        <item name="android:windowLightStatusBar">false</item>
     </style>
 </resources>

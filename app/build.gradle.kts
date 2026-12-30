@@ -5,11 +5,11 @@ plugins {
 }
 
 android {
-    namespace = "com.astrang.app"
+    namespace = "wrok.astra.vpn"
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "com.astrang.app"
+        applicationId = "wrok.astra.vpn"
         // 按最终要求使用 minSdk 21（Android 5.0），与 V2Ray 原生核心及 Compose 的最低运行要求一致
         minSdk = 21
         targetSdk = 35

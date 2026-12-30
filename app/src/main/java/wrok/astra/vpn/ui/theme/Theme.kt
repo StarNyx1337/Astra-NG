@@ -1,4 +1,4 @@
-package com.astrang.app.ui.theme
+package wrok.astra.vpn.ui.theme
 
 import android.os.Build
 import androidx.compose.material3.MaterialTheme

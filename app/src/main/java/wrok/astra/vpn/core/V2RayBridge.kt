@@ -1,4 +1,4 @@
-package com.astrang.app.core
+package wrok.astra.vpn.core
 
 /**
  * V2Ray 原生核心 JNI 接口。

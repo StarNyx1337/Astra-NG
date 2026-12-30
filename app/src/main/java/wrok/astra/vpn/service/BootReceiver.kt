@@ -1,11 +1,11 @@
-package com.astrang.app.service
+package wrok.astra.vpn.service
 
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.net.VpnService
 import android.os.Build
-import com.astrang.app.data.AstraRepository
+import wrok.astra.vpn.data.AstraRepository
 
 class BootReceiver : BroadcastReceiver() {
 

@@ -29,11 +29,12 @@
         android:usesCleartextTraffic="true"
         tools:ignore="UnusedAttribute">
 
-        <!-- API 8 兼容启动入口：检测系统版本后跳转到 Compose 主界面 -->
+        <!-- 直接以 Compose 主界面作为启动入口，避免中间 Activity 导致启动失败 -->
         <activity
-            android:name=".BootstrapActivity"
+            android:name=".MainActivity"
             android:exported="true"
-            android:theme="@style/Theme.AstraNG.Splash">
+            android:theme="@style/Theme.AstraNG"
+            android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -41,10 +42,10 @@
         </activity>
 
         <activity
-            android:name=".MainActivity"
+            android:name=".CrashActivity"
             android:exported="false"
             android:theme="@style/Theme.AstraNG"
-            android:windowSoftInputMode="adjustResize" />
+            android:process=":crash" />
 
         <service
             android:name=".service.AstraVpnService"

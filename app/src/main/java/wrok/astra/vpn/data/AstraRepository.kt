@@ -1,8 +1,8 @@
-package com.astrang.app.data
+package wrok.astra.vpn.data
 
 import android.content.Context
 import android.content.SharedPreferences
-import com.astrang.app.core.AstraController
+import wrok.astra.vpn.core.AstraController
 import org.json.JSONArray
 import org.json.JSONObject
 

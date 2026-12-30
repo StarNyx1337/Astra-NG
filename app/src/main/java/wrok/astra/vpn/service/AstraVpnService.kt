@@ -1,4 +1,4 @@
-package com.astrang.app.service
+package wrok.astra.vpn.service
 
 import android.app.PendingIntent
 import android.app.Service
@@ -7,11 +7,11 @@ import android.content.pm.ServiceInfo
 import android.net.VpnService
 import android.os.Build
 import androidx.core.app.NotificationCompat
-import com.astrang.app.AstraApplication
-import com.astrang.app.BootstrapActivity
-import com.astrang.app.R
-import com.astrang.app.core.AstraController
-import com.astrang.app.data.AstraRepository
+import wrok.astra.vpn.AstraApplication
+import wrok.astra.vpn.MainActivity
+import wrok.astra.vpn.R
+import wrok.astra.vpn.core.AstraController
+import wrok.astra.vpn.data.AstraRepository
 
 class AstraVpnService : VpnService() {
 
@@ -68,7 +68,7 @@ class AstraVpnService : VpnService() {
     }
 
     private fun startForegroundCompat() {
-        val launchIntent = Intent(this, BootstrapActivity::class.java).apply {
+        val launchIntent = Intent(this, MainActivity::class.java).apply {
             addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
         }
         val pi = PendingIntent.getActivity(
@@ -107,7 +107,7 @@ class AstraVpnService : VpnService() {
     }
 
     companion object {
-        const val ACTION_CONNECT = "com.astrang.app.action.CONNECT"
-        const val ACTION_DISCONNECT = "com.astrang.app.action.DISCONNECT"
+        const val ACTION_CONNECT = "wrok.astra.vpn.action.CONNECT"
+        const val ACTION_DISCONNECT = "wrok.astra.vpn.action.DISCONNECT"
     }
 }

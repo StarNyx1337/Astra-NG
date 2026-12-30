@@ -1,4 +1,4 @@
-package com.astrang.app.data
+package wrok.astra.vpn.data
 
 import android.util.Base64
 import org.json.JSONObject

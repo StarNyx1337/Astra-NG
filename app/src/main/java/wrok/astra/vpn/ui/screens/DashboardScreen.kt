@@ -1,4 +1,4 @@
-package com.astrang.app.ui.screens
+package wrok.astra.vpn.ui.screens
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -40,16 +40,16 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.astrang.app.core.AstraController
-import com.astrang.app.data.ProxySettings
-import com.astrang.app.ui.components.AstraCard
-import com.astrang.app.ui.components.ModuleToggleRow
-import com.astrang.app.ui.components.SectionLabel
-import com.astrang.app.ui.components.formatBytes
-import com.astrang.app.ui.components.formatDuration
-import com.astrang.app.ui.theme.AstraPrimary
-import com.astrang.app.ui.theme.AstraPrimaryDark
-import com.astrang.app.ui.theme.AstraSuccess
+import wrok.astra.vpn.core.AstraController
+import wrok.astra.vpn.data.ProxySettings
+import wrok.astra.vpn.ui.components.AstraCard
+import wrok.astra.vpn.ui.components.ModuleToggleRow
+import wrok.astra.vpn.ui.components.SectionLabel
+import wrok.astra.vpn.ui.components.formatBytes
+import wrok.astra.vpn.ui.components.formatDuration
+import wrok.astra.vpn.ui.theme.AstraPrimary
+import wrok.astra.vpn.ui.theme.AstraPrimaryDark
+import wrok.astra.vpn.ui.theme.AstraSuccess
 
 @Composable
 fun DashboardScreen(

@@ -1,4 +1,4 @@
-package com.astrang.app.ui.components
+package wrok.astra.vpn.ui.components
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -36,11 +36,11 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.astrang.app.R
-import com.astrang.app.ui.theme.AstraPrimary
-import com.astrang.app.ui.theme.AstraPrimaryDark
-import com.astrang.app.ui.theme.AstraSuccess
-import com.astrang.app.ui.theme.AstraSurfaceHigh
+import wrok.astra.vpn.R
+import wrok.astra.vpn.ui.theme.AstraPrimary
+import wrok.astra.vpn.ui.theme.AstraPrimaryDark
+import wrok.astra.vpn.ui.theme.AstraSuccess
+import wrok.astra.vpn.ui.theme.AstraSurfaceHigh
 
 @Composable
 fun AstraTopBar(

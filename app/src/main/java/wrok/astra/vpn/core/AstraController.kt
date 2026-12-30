@@ -1,14 +1,14 @@
-package com.astrang.app.core
+package wrok.astra.vpn.core
 
 import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.os.ParcelFileDescriptor
-import com.astrang.app.data.AstraRepository
-import com.astrang.app.data.ConfigBuilder
-import com.astrang.app.data.ProxyProfile
-import com.astrang.app.data.ProxySettings
-import com.astrang.app.service.AstraVpnService
+import wrok.astra.vpn.data.AstraRepository
+import wrok.astra.vpn.data.ConfigBuilder
+import wrok.astra.vpn.data.ProxyProfile
+import wrok.astra.vpn.data.ProxySettings
+import wrok.astra.vpn.service.AstraVpnService
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job

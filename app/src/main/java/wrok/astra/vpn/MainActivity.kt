@@ -1,4 +1,4 @@
-package com.astrang.app
+package wrok.astra.vpn
 
 import android.app.Activity
 import android.content.Intent
@@ -34,18 +34,18 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import com.astrang.app.core.AstraController
-import com.astrang.app.data.AstraRepository
-import com.astrang.app.data.ProfileParser
-import com.astrang.app.data.ProxySettings
-import com.astrang.app.data.Subscription
-import com.astrang.app.data.SubscriptionParser
-import com.astrang.app.ui.components.AstraTopBar
-import com.astrang.app.ui.screens.DashboardScreen
-import com.astrang.app.ui.screens.ProfilesScreen
-import com.astrang.app.ui.screens.SettingsScreen
-import com.astrang.app.ui.screens.SubscriptionsScreen
-import com.astrang.app.ui.theme.AstraTheme
+import wrok.astra.vpn.core.AstraController
+import wrok.astra.vpn.data.AstraRepository
+import wrok.astra.vpn.data.ProfileParser
+import wrok.astra.vpn.data.ProxySettings
+import wrok.astra.vpn.data.Subscription
+import wrok.astra.vpn.data.SubscriptionParser
+import wrok.astra.vpn.ui.components.AstraTopBar
+import wrok.astra.vpn.ui.screens.DashboardScreen
+import wrok.astra.vpn.ui.screens.ProfilesScreen
+import wrok.astra.vpn.ui.screens.SettingsScreen
+import wrok.astra.vpn.ui.screens.SubscriptionsScreen
+import wrok.astra.vpn.ui.theme.AstraTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext

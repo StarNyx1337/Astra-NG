@@ -1,4 +1,4 @@
-package com.astrang.app.ui.screens
+package wrok.astra.vpn.ui.screens
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -34,12 +34,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.astrang.app.data.ProxyProfile
-import com.astrang.app.data.Subscription
-import com.astrang.app.ui.components.AstraCard
-import com.astrang.app.ui.components.SectionLabel
-import com.astrang.app.ui.components.SettingRow
-import com.astrang.app.ui.theme.AstraPrimary
+import wrok.astra.vpn.data.ProxyProfile
+import wrok.astra.vpn.data.Subscription
+import wrok.astra.vpn.ui.components.AstraCard
+import wrok.astra.vpn.ui.components.SectionLabel
+import wrok.astra.vpn.ui.components.SettingRow
+import wrok.astra.vpn.ui.theme.AstraPrimary
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale

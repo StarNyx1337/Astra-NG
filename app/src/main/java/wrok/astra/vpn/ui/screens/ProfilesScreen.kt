@@ -1,4 +1,4 @@
-package com.astrang.app.ui.screens
+package wrok.astra.vpn.ui.screens
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -44,11 +44,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.astrang.app.data.ProxyProfile
-import com.astrang.app.ui.components.AstraCard
-import com.astrang.app.ui.components.SectionLabel
-import com.astrang.app.ui.theme.AstraPrimary
-import com.astrang.app.ui.theme.AstraSuccess
+import wrok.astra.vpn.data.ProxyProfile
+import wrok.astra.vpn.ui.components.AstraCard
+import wrok.astra.vpn.ui.components.SectionLabel
+import wrok.astra.vpn.ui.theme.AstraPrimary
+import wrok.astra.vpn.ui.theme.AstraSuccess
 
 @Composable
 fun ProfilesScreen(

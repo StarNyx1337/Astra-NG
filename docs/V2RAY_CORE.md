@@ -4,7 +4,7 @@ AstraNG 只声明 JNI 契约，不随仓库分发任何预编译的 `libv2ray.so
 
 ## 1. JNI 契约
 
-类：`com.astrang.app.core.V2RayBridge`
+类：`wrok.astra.vpn.core.V2RayBridge`
 
 ```c
 JNIEXPORT void JNICALL
