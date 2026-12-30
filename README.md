@@ -1,0 +1,52 @@
+# AstraNG
+
+一款面向 Android 的代理客户端：以 **V2rayNG** 的节点/配置体系为基础，采用 **KernelSU 风格的深色 Material 3 卡片式界面**重新设计。
+
+- 应用名：**AstraNG**
+- 包名：`com.astrang.app`
+- 协议：**MIT + NoClaude**（见 [LICENSE](LICENSE)）
+- 最低 SDK 声明：`minSdk 8`（兼容说明见下文）
+
+## 界面与功能
+
+KernelSU 风格：深色底色 `#0B0F19`、圆角信息卡片、顶部状态胶囊、底部四项导航栏、开关式「模块」卡片。
+
+| 标签页 | 功能 |
+| --- | --- |
+| 概览 | 电源按钮连接/断开、上传/下载/时长统计、核心状态、透明代理/广告拦截/Sniffer/IPv6/分应用代理开关 |
+| 节点 | 导入 `vmess://`、`vless://`、`trojan://`、`ss://`、`socks://`、`http(s)://` 链接，搜索、选择、删除 |
+| 订阅 | 添加订阅地址、拉取并解析节点、按订阅分组管理、文本批量导入 |
+| 设置 | 深色/浅色/跟随系统、Android 12+ 动态配色、DNS、开机自启、配置备份与恢复、开源协议说明 |
+
+其他能力：前台服务通知、Android 7.0+ 快速设置磁贴、开机自启广播receiver、VpnService TUN 隧道与 per-app 白名单/绕过。
+
+## 构建
+
+需要 JDK 17 + Android SDK 35（Android Studio Ladybug 或更高）：
+
+```bash
+./gradlew :app:assembleDebug
+```
+
+## 关于 `minSdk 8`
+
+`app/build.gradle.kts` 按要求将 `minSdk` 设置为 **8**（Android 2.2），并在 `AndroidManifest.xml` 中使用 `tools:overrideLibrary` 允许与 AndroidX / Compose 依赖合并。`BootstrapActivity` 是纯 Java、无 AndroidX 依赖的启动入口：
+
+- API ≥ 21：进入 Compose 主界面；
+- API < 21：弹出明确提示，说明 V2Ray 原生核心与 Material 3 界面需要 Android 5.0+，不会直接崩溃。
+
+若要让 V2Ray 核心与 Compose 真正在低版本运行，需要额外移植兼容层；实际部署建议将 `minSdk` 调整为 21。
+
+## 集成 V2Ray 原生核心
+
+本仓库定义了 JNI 边界 `com.astrang.app.core.V2RayBridge`，但**不内置** `libv2ray.so`，以免与上游许可证冲突。集成步骤见 [docs/V2RAY_CORE.md](docs/V2RAY_CORE.md)。未集成核心时应用可正常打开并管理节点，连接时会提示缺少核心库。
+
+## 应用图标
+
+使用提供的 AstraNG 星轨图标原图（`docs/astrang-icon.png`），已生成各密度启动器图标 `app/src/main/res/mipmap-*/ic_launcher.png`、`ic_launcher_round.png` 及自适应图标前景 `drawable-xxxhdpi/ic_launcher_foreground.png`。
+
+## 许可与合规提示
+
+本项目自身代码使用 **MIT + NoClaude**（`MIT AND LicenseRef-NoClaude`）：在 MIT 条款基础上禁止 Anthropic / Claude 系列工具使用与训练本代码。
+
+V2rayNG 上游为 **GPL-3.0**；本项目是独立编写的 Kotlin/Java 实现，仅参考其节点协议与配置格式，未复制其源码。如果你把 GPL-3.0 的 `libv2ray.aar` 或 V2rayNG 源码直接合入，则合并后的作品必须遵守 GPL-3.0 的 copyleft 要求，请自行评估合规边界。

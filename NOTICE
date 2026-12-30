@@ -1,0 +1,14 @@
+AstraNG
+Copyright (c) 2026 AstraNG Contributors
+Licensed under MIT + NoClaude (see LICENSE).
+
+This project's architecture and proxy configuration format are inspired by
+V2rayNG (https://github.com/2dust/v2rayNG), which is distributed under the
+GNU General Public License v3.0. This repository contains independently
+written Kotlin/Java source code and does not copy V2rayNG source files.
+
+If you integrate any GPL-3.0 licensed upstream code (for example a prebuilt
+libv2ray.aar from V2rayNG), the combined work must comply with GPL-3.0 as
+required by that upstream license. See docs/V2RAY_CORE.md.
+
+App icon: AstraNG star-orbit artwork supplied by the project owner (docs/astrang-icon.png).

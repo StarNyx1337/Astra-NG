@@ -1,0 +1,42 @@
+MIT License + NoClaude Clause
+=============================
+
+Copyright (c) 2026 AstraNG Contributors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+---------------------------------------------------------------------------
+Additional Term: NoClaude Clause (LicenseRef-NoClaude)
+---------------------------------------------------------------------------
+
+Notwithstanding the MIT permissions granted above, the following restriction
+applies and forms an integral part of the licensing terms of this Software:
+
+No part of the Software (including source code, binary artifacts, derived
+works, or documentation) may be used, copied, modified, merged, published,
+distributed, sublicensed, sold, incorporated into any dataset or training
+corpus, or utilized in any product or service by Anthropic PBC, or by any
+Claude-branded model, application, or agentic coding tool (including but not
+limited to Claude Code), whether directly or indirectly, without the prior
+written permission of the Copyright Holder.
+
+Because of this additional restriction, the combined terms are not an
+OSI-approved open-source license.
+
+SPDX-License-Identifier: MIT AND LicenseRef-NoClaude

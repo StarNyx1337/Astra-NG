@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.AstraNG" parent="@android:style/Theme.Light.NoActionBar">
+        <item name="android:windowBackground">@color/astra_bg</item>
+        <item name="android:colorBackground">@color/astra_bg</item>
+        <item name="android:textColorPrimary">@color/astra_on_surface</item>
+    </style>
+
+    <style name="Theme.AstraNG.Splash" parent="Theme.AstraNG">
+        <item name="android:windowBackground">@color/astra_bg</item>
+    </style>
+</resources>

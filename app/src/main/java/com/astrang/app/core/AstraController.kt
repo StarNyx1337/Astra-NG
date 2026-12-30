@@ -1,0 +1,169 @@
+package com.astrang.app.core
+
+import android.content.Context
+import android.content.Intent
+import android.os.Build
+import android.os.ParcelFileDescriptor
+import com.astrang.app.data.AstraRepository
+import com.astrang.app.data.ConfigBuilder
+import com.astrang.app.data.ProxyProfile
+import com.astrang.app.data.ProxySettings
+import com.astrang.app.service.AstraVpnService
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+
+object AstraController {
+
+    enum class Status { DISCONNECTED, CONNECTING, CONNECTED, ERROR }
+
+    data class State(
+        val status: Status = Status.DISCONNECTED,
+        val profileName: String? = null,
+        val uptimeMillis: Long = 0L,
+        val uploadBytes: Long = 0L,
+        val downloadBytes: Long = 0L,
+        val message: String? = null,
+        val coreAvailable: Boolean = false,
+    )
+
+    private val _state = MutableStateFlow(State())
+    val state: StateFlow<State> = _state.asStateFlow()
+
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private lateinit var appContext: Context
+    private var statsJob: Job? = null
+    private var startedAt = 0L
+    private var currentProfile: ProxyProfile? = null
+
+    fun init(context: Context) {
+        appContext = context.applicationContext
+        val available = V2RayBridge.isCoreAvailable()
+        _state.value = _state.value.copy(coreAvailable = available)
+    }
+
+    fun onSettingsChanged(settings: ProxySettings) {
+        // 保留当前连接状态，下一次连接使用新配置
+        _state.value = _state.value.copy()
+    }
+
+    fun selectedProfile(): ProxyProfile? {
+        val repo = AstraRepository.get()
+        val settings = repo.loadSettings()
+        val profiles = repo.loadProfiles()
+        return profiles.firstOrNull { it.id == settings.selectedProfileId }
+            ?: profiles.firstOrNull()
+    }
+
+    fun selectProfile(id: String) {
+        val repo = AstraRepository.get()
+        repo.saveSettings(repo.loadSettings().copy(selectedProfileId = id))
+    }
+
+    fun connect(context: Context) {
+        val repo = AstraRepository.get()
+        val profile = selectedProfile()
+        if (profile == null) {
+            reportError("请先导入或添加一个代理节点")
+            return
+        }
+        if (!V2RayBridge.isCoreAvailable()) {
+            reportError("未检测到 V2Ray 原生核心 (libv2ray.so)，请按 docs/V2RAY_CORE.md 集成后再连接")
+            return
+        }
+        currentProfile = profile
+        _state.value = _state.value.copy(
+            status = Status.CONNECTING,
+            profileName = profile.name,
+            message = null,
+        )
+        val intent = Intent(context, AstraVpnService::class.java).apply {
+            action = AstraVpnService.ACTION_CONNECT
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            context.startForegroundService(intent)
+        } else {
+            context.startService(intent)
+        }
+    }
+
+    fun disconnect(context: Context) {
+        val intent = Intent(context, AstraVpnService::class.java).apply {
+            action = AstraVpnService.ACTION_DISCONNECT
+        }
+        context.startService(intent)
+        onCoreStopped()
+    }
+
+    /** 由 AstraVpnService 在建立 TUN 后调用 */
+    fun onCoreStarted(fd: ParcelFileDescriptor) {
+        val profile = currentProfile ?: selectedProfile()
+        val settings = AstraRepository.get().loadSettings()
+        if (profile == null) {
+            reportError("没有可用的节点")
+            return
+        }
+        val config = ConfigBuilder.build(profile, settings)
+        val rawFd = runCatching { fd.detachFd() }.getOrElse { return reportError(it.message) }
+        try {
+            fd.close()
+        } catch (_: Exception) {
+            // ignore
+        }
+        scope.launch(Dispatchers.IO) {
+            runCatching { V2RayBridge.startV2Ray(config, rawFd, null) }
+                .onSuccess {
+                    startedAt = System.currentTimeMillis()
+                    _state.value = _state.value.copy(
+                        status = Status.CONNECTED,
+                        profileName = profile.name,
+                        message = null,
+                    )
+                    startStatsLoop()
+                }
+                .onFailure { reportError("启动核心失败：${it.message}") }
+        }
+    }
+
+    fun onCoreStopped() {
+        statsJob?.cancel()
+        statsJob = null
+        runCatching { V2RayBridge.stopV2Ray() }
+        startedAt = 0L
+        _state.value = _state.value.copy(
+            status = Status.DISCONNECTED,
+            uptimeMillis = 0L,
+            uploadBytes = 0L,
+            downloadBytes = 0L,
+            message = null,
+        )
+    }
+
+    fun reportError(message: String) {
+        _state.value = _state.value.copy(status = Status.ERROR, message = message)
+    }
+
+    private fun startStatsLoop() {
+        statsJob?.cancel()
+        statsJob = scope.launch {
+            while (isActive) {
+                delay(2_000)
+                val stats = runCatching { V2RayBridge.queryStats("tun-in") }.getOrDefault(longArrayOf(0, 0))
+                val up = if (stats.size > 0) stats[0].coerceAtLeast(0) else 0
+                val down = if (stats.size > 1) stats[1].coerceAtLeast(0) else 0
+                _state.value = _state.value.copy(
+                    uptimeMillis = if (startedAt > 0) System.currentTimeMillis() - startedAt else 0,
+                    uploadBytes = up,
+                    downloadBytes = down,
+                )
+            }
+        }
+    }
+}

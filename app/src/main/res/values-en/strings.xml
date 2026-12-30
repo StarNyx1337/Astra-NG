@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">AstraNG</string>
+    <string name="app_subtitle">Astra Proxy Core</string>
+    <string name="connected">Connected</string>
+    <string name="disconnected">Disconnected</string>
+    <string name="connecting">Connecting…</string>
+    <string name="unsupported_device">Unsupported device</string>
+    <string name="unsupported_device_msg">AstraNG uses the native V2Ray core and Material 3 UI, requiring Android 5.0 (API 21) or higher. This device is API %1$d.</string>
+    <string name="ok">OK</string>
+    <string name="vpn_permission_title">VPN permission required</string>
+    <string name="vpn_permission_msg">AstraNG needs the system VPN permission to create a local TUN tunnel. All proxy rules run locally.</string>
+    <string name="notification_title">AstraNG proxy is running</string>
+    <string name="notification_channel">Proxy service</string>
+    <string name="tile_label">AstraNG</string>
+    <string name="tab_home">Home</string>
+    <string name="tab_profiles">Profiles</string>
+    <string name="tab_subscriptions">Subscriptions</string>
+    <string name="tab_settings">Settings</string>
+</resources>

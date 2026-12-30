@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">AstraNG</string>
+    <string name="app_subtitle">星轨代理内核</string>
+    <string name="connected">已连接</string>
+    <string name="disconnected">未连接</string>
+    <string name="connecting">连接中…</string>
+    <string name="unsupported_device">设备系统过低</string>
+    <string name="unsupported_device_msg">AstraNG 使用 V2Ray 原生核心与 Material 3 界面，需要 Android 5.0 (API 21) 或更高版本。当前设备为 API %1$d，无法运行。</string>
+    <string name="ok">确定</string>
+    <string name="vpn_permission_title">需要 VPN 权限</string>
+    <string name="vpn_permission_msg">AstraNG 需要系统 VPN 权限以建立本地 TUN 隧道，所有代理规则均在本地生效。</string>
+    <string name="notification_title">AstraNG 代理运行中</string>
+    <string name="notification_channel">代理服务</string>
+    <string name="tile_label">AstraNG</string>
+    <string name="tab_home">概览</string>
+    <string name="tab_profiles">节点</string>
+    <string name="tab_subscriptions">订阅</string>
+    <string name="tab_settings">设置</string>
+</resources>
